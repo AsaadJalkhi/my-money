@@ -110,7 +110,7 @@ export function Card(p: { children?: any; bg?: string; tint?: string; icon?: str
     <Image systemName={p.icon} font={92} fontWeight="ultraLight" foregroundStyle={diag("rgba(255,255,255,0.32)", tint(p.tint || "#FFFFFF", 0.03)) as any} rotationEffect={-12} offset={{ x: 14, y: 20 }} />
   </ZStack> } : glass(p.tint)
   const body = <VStack alignment="leading" spacing={12} padding={p.pad === undefined ? 16 : p.pad} frame={{ maxWidth: "infinity", alignment: "leading" }} background={back as any} overlay={edge(r) as any} clipShape={{ type: "rect", cornerRadius: r, style: "continuous" }}>{p.children}</VStack>
-  return p.onTap ? <Button action={() => { tap(); p.onTap!() }} buttonStyle="plain">{body}</Button> : body
+  return p.onTap ? <Button action={() => { tap(); p.onTap!() }} buttonStyle="plain" frame={{ maxWidth: "infinity" }}>{body}</Button> : body
 }
 // Thin progress bar. tick (0..1) draws a small "where you should be by today" marker.
 export function Bar(p: { pct: number; color?: string; track?: string; h?: number; tick?: number }) {
@@ -166,7 +166,7 @@ export async function menu(title: string, actions: { label: string; run: () => a
 export function Pill(p: { label: string; bg?: string; onTap: () => void; icon?: string; wide?: boolean }) {
   const kind = !p.bg || p.bg === C.accent || p.bg === C.green || p.bg === C.yellow || p.bg === C.cream ? "main" : p.bg === C.red ? "danger" : "glass"
   const bg = kind === "main" ? C.cream : kind === "danger" ? tint("#D9776A", 0.28) : glass(), fg = kind === "main" ? C.ink : kind === "danger" ? C.red : C.cream
-  return <Button action={() => { tap("big"); p.onTap() }} buttonStyle="plain">
+  return <Button action={() => { tap("big"); p.onTap() }} buttonStyle="plain" frame={p.wide ? { maxWidth: "infinity" } : undefined}>
     <HStack spacing={8} padding={{ horizontal: 20 }} frame={p.wide ? { maxWidth: "infinity", minHeight: 50 } : { minHeight: 44 }} background={bg as any} overlay={kind === "glass" ? edge(25) as any : undefined} clipShape="capsule">
       {p.icon ? <Image systemName={p.icon} font={15} fontWeight="semibold" foregroundStyle={fg as any} /> : null}
       <Text font={17} fontWeight="semibold" foregroundStyle={fg as any} lineLimit={1} fixedSize>{p.label}</Text>
@@ -187,7 +187,7 @@ export function Row(p: { icon?: string; iconBg?: string; title: string; sub?: st
     </VStack>
     {p.chevron ? <Image systemName="chevron.right" font={13} fontWeight="semibold" foregroundStyle={C.faint as any} /> : null}
   </HStack>
-  return p.onTap ? <Button action={p.onTap} buttonStyle="plain">{body}</Button> : body
+  return p.onTap ? <Button action={p.onTap} buttonStyle="plain" frame={{ maxWidth: "infinity" }}>{body}</Button> : body
 }
 // Hairline between rows inside a card.
 export function Divider() { return <Rectangle fill={C.line as any} frame={{ maxWidth: "infinity", height: 0.5 }} /> }

@@ -34,8 +34,8 @@ function Keypad(p: { value: string; onChange: (v: string) => void }) {
     else if (!(v.indexOf(".") >= 0 && v.split(".")[1].length >= 2) && v.replace(".", "").length < 9) v = (v === "0" ? "" : v) + k
     p.onChange(v)
   }
-  const key = (k: string) => <Button key={k} action={() => press(k)} buttonStyle="plain">
-    <VStack frame={{ maxWidth: "infinity", height: 52 }} background={C.coal as any} clipShape={{ type: "rect", cornerRadius: 12, style: "continuous" }}>
+  const key = (k: string) => <Button key={k} action={() => press(k)} buttonStyle="plain" frame={{ maxWidth: "infinity" }}>
+    <VStack frame={{ maxWidth: "infinity", minHeight: 54, maxHeight: 54 }} background={C.ash as any} clipShape={{ type: "rect", cornerRadius: 14, style: "continuous" }} contentShape="rect">
       <Spacer />{k === "del" ? <Image systemName="delete.left" font={22} foregroundStyle={C.cream as any} /> : <Text font={26} foregroundStyle={C.cream as any}>{k}</Text>}<Spacer />
     </VStack>
   </Button>
