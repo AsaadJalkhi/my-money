@@ -1,10 +1,12 @@
-// Design system (v1.2): native iOS dark. Black ground, grey cards, white text, one blue accent; colour only where it
-// means something. Shared by the app and the payment snippet. See reports/Finance app UI design patterns.md.
+// Design system (v1.3, "glass"): near-black ground lit by soft colour, frosted glass cards with a thin bright edge,
+// off-white text, the five pillar colours kept but softened. Shared by the app and the payment snippet.
+// Mock-up: https://claude.ai/artifact/RRu7FAWgjDhSFekRtBgeFs (board "Home v3").
 import { VStack, HStack, ZStack, Text, Image, Button, Spacer, Rectangle, RoundedRectangle, Capsule, Circle, ScrollView, GeometryReader, NavigationStack, Navigation, TextField, FlowLayout, DatePicker, Toggle, Picker, useState, useEffect } from "scripting"
 import * as S_ from "scripting"
 import * as _c1 from "../core/money"
 
 declare const HapticFeedback: any
+declare const UIGlass: any
 // Small touches of life: haptics on taps, springy state changes. Both degrade silently if unavailable.
 export function tap(kind?: string) { try { if (typeof HapticFeedback !== "undefined") { kind === "ok" ? HapticFeedback.notificationSuccess() : kind === "big" ? HapticFeedback.mediumImpact() : HapticFeedback.lightImpact() } } catch (e) {} }
 export function anim(fn: () => void) { const s: any = S_; try { if (s.withAnimation && s.Animation) { s.withAnimation(s.Animation.snappy(), fn); return } } catch (e) {} fn() }
@@ -13,33 +15,51 @@ const { fmt, toMinor } = _c1 as any
 // iOS dark palette: black ground, two grey surfaces, white text, one accent (blue) for actions.
 // Colour carries meaning only: green = money in, orange = warning, red = over budget / destructive.
 export const C = {
-  bg: "#000000", ink: "#000000", coal: "#1C1C1E", ash: "#2C2C2E", line: "#38383A",
-  cream: "#FFFFFF", dim: "rgba(235,235,245,0.6)", faint: "rgba(235,235,245,0.3)", inkSoft: "rgba(235,235,245,0.6)",
-  accent: "#0A84FF", blue: "#0A84FF", green: "#30D158", red: "#FF453A", yellow: "#FF9F0A", orange: "#FF9F0A",
-  teal: "#40C8E0", purple: "#BF5AF2", gold: "#FFD60A", grey: "#8E8E93",
+  bg: "#08080A", ink: "#08080A", coal: "rgba(255,255,255,0.07)", ash: "rgba(255,255,255,0.12)", line: "rgba(255,255,255,0.10)",
+  cream: "#F5F5F7", dim: "rgba(245,245,247,0.56)", faint: "rgba(245,245,247,0.34)", inkSoft: "rgba(245,245,247,0.56)",
+  accent: "#8FAEE6", blue: "#8FAEE6", green: "#8CCBAA", red: "#F0897C", yellow: "#E8C77A", orange: "#E8C77A",
+  teal: "#8FAEE6", purple: "#E8A090", gold: "#BBA2DE", sand: "#D4B582", grey: "#8E8E93", solid: "#16161A",
 }
-// the five pillars: one colour each, used for dots, bars and tinted icons (never as a card background)
+// The five pillars keep their own colour, softened. bg = the base (washes, glyph circles), light = text, bars, icons.
 export const P: any = {
-  needs: { name: "Needs", bg: C.teal, fg: "#000000", icon: "house.fill" },
-  wants: { name: "Wants", bg: C.purple, fg: "#000000", icon: "sparkles" },
-  savings: { name: "Savings", bg: C.green, fg: "#000000", icon: "arrow.down.to.line" },
-  debt: { name: "Debt", bg: C.orange, fg: "#000000", icon: "creditcard.fill" },
-  invest: { name: "Investments", bg: C.gold, fg: "#000000", icon: "chart.line.uptrend.xyaxis" },
+  needs: { name: "Needs", bg: "#5E8BD6", light: "#A9C1EE", fg: C.cream, icon: "house.fill" },
+  wants: { name: "Wants", bg: "#D9776A", light: "#F0B0A4", fg: C.cream, icon: "sparkles" },
+  savings: { name: "Savings", bg: "#5FB68A", light: "#A6D9BE", fg: C.cream, icon: "leaf.fill" },
+  debt: { name: "Debt", bg: "#C9A46B", light: "#E3CCA3", fg: C.cream, icon: "creditcard.fill" },
+  invest: { name: "Investments", bg: "#9D7FD0", light: "#CBB8EC", fg: C.cream, icon: "chart.line.uptrend.xyaxis" },
 }
 export const KIND: any = {
   expense: { name: "Expense", icon: "arrow.up.right", bg: C.grey }, income: { name: "Income", icon: "arrow.down.left", bg: C.green },
-  transfer: { name: "Transfer", icon: "arrow.left.arrow.right", bg: C.grey }, debt_payment: { name: "Debt repayment", icon: "creditcard.fill", bg: C.orange },
-  loan_in: { name: "Borrowed", icon: "plus", bg: C.orange }, invest_buy: { name: "Invest", icon: "chart.line.uptrend.xyaxis", bg: C.gold },
+  transfer: { name: "Transfer", icon: "arrow.left.arrow.right", bg: C.grey }, debt_payment: { name: "Debt repayment", icon: "creditcard.fill", bg: C.sand },
+  loan_in: { name: "Borrowed", icon: "plus", bg: C.sand }, invest_buy: { name: "Invest", icon: "chart.line.uptrend.xyaxis", bg: C.gold },
   invest_sell: { name: "Sell investment", icon: "arrow.down.right", bg: C.gold }, dividend: { name: "Dividend", icon: "leaf.fill", bg: C.gold },
   refund: { name: "Refund", icon: "arrow.uturn.backward", bg: C.green }, opening: { name: "Starting balance", icon: "flag.fill", bg: C.grey }, adjust: { name: "Correction", icon: "equal", bg: C.grey },
 }
 const NEUTRAL = [C.ink, C.coal, C.ash, C.line, C.bg, C.grey, "clear"]
 const isNeutral = (c?: string) => !c || NEUTRAL.indexOf(c) >= 0
-const darkOn = (bg: string) => (bg === C.cream || bg === C.yellow || bg === C.gold || bg === C.teal ? "#000000" : C.cream)
+const darkOn = (bg: string) => (bg === C.cream || bg === C.yellow || bg === C.accent || bg === C.green ? C.ink : C.cream)
 // "#RRGGBB" -> "rgba(r,g,b,a)"
 export function tint(hex: string, a: number): string {
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return hex
   return "rgba(" + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") + "," + a + ")"
+}
+// mix a colour toward white (0..1)
+export function light(hex: string, k = 0.4): string {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return hex
+  return "#" + [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, "0") }).join("")
+}
+const diag = (a: string, b: string) => ({ gradient: [{ color: a, location: 0 }, { color: b, location: 1 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } })
+// frosted glass surface: a soft white sheen, optionally washed with a colour
+export function glass(col?: string): any { return col && /^#/.test(col) ? diag(tint(col, 0.36), tint(col, 0.09)) : diag("rgba(255,255,255,0.10)", "rgba(255,255,255,0.04)") }
+const edge = (r: number) => ({ alignment: "center", content: <RoundedRectangle cornerRadius={r} style="continuous" fill={"clear" as any} stroke={{ shapeStyle: diag("rgba(255,255,255,0.22)", "rgba(255,255,255,0.05)"), strokeStyle: { lineWidth: 0.6 } } as any} /> })
+// Soft coloured light behind everything, so the glass has something to refract. Fixed, not scrolling.
+export function Ambient() {
+  const blob = (c: string, size: number, x: number, y: number, o: number) => <Circle fill={c as any} frame={{ width: size, height: size }} blur={70} opacity={o} offset={{ x, y }} />
+  return <ZStack alignment="topLeading" frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }} background={C.bg as any} ignoresSafeArea>
+    {blob("#3E5FA8", 300, -90, -60, 0.5)}
+    {blob("#8E4E63", 260, 230, 140, 0.35)}
+    {blob("#2F6B55", 280, -60, 560, 0.3)}
+  </ZStack>
 }
 // gradients were removed from the design; kept so older call sites still work
 export function grad(hex: string): any { return hex }
@@ -73,17 +93,23 @@ export function Big(p: { v: number; size?: number; c?: string; cur?: string; sig
     {p.cur ? <Text font={Math.max(13, Math.round(size * 0.32))} fontWeight="semibold" foregroundStyle={C.dim as any} padding={{ leading: 5 }}>{p.cur}</Text> : null}
   </HStack>
 }
-// Icon in a circle: a coloured symbol on a faint wash of the same colour; neutral icons are white on grey.
+// Icon in a circle: a soft wash of the colour with a lighter symbol on top; neutral icons are white on glass.
 export function Glyph(p: { icon: string; bg?: string; fg?: string; size?: number }) {
-  const size = p.size || 36, col = p.bg || C.ash, neutral = isNeutral(col) || col === C.cream
+  const size = p.size || 36, col = p.bg || C.ash, neutral = isNeutral(col) || col === C.cream || !/^#/.test(col)
   return <ZStack frame={{ width: size, height: size }}>
-    <Circle fill={(neutral ? C.ash : tint(col, 0.18)) as any} />
-    <Image systemName={p.icon} font={Math.round(size * 0.44)} fontWeight="semibold" foregroundStyle={(neutral ? C.cream : col) as any} />
+    <Circle fill={(neutral ? C.ash : tint(col, 0.3)) as any} />
+    <Image systemName={p.icon} font={Math.round(size * 0.42)} fontWeight="semibold" foregroundStyle={(neutral ? C.cream : light(col, 0.45)) as any} />
   </ZStack>
 }
-// Every card is the same grey surface; colour lives in icons, dots and bars, never in the card itself.
-export function Card(p: { children?: any; bg?: string; r?: number; pad?: number; onTap?: () => void }) {
-  const body = <VStack alignment="leading" spacing={12} padding={p.pad === undefined ? 16 : p.pad} frame={{ maxWidth: "infinity", alignment: "leading" }} background={C.coal as any} clipShape={{ type: "rect", cornerRadius: p.r || 22, style: "continuous" }}>{p.children}</VStack>
+// A glass card. tint washes it in a pillar colour; icon adds a large, faint crystal-like symbol behind the content.
+// (bg is accepted for older call sites and ignored.)
+export function Card(p: { children?: any; bg?: string; tint?: string; icon?: string; r?: number; pad?: number; onTap?: () => void }) {
+  const r = p.r || 24
+  const back = p.icon ? { alignment: "bottomTrailing", content: <ZStack alignment="bottomTrailing">
+    <RoundedRectangle cornerRadius={r} style="continuous" fill={glass(p.tint)} />
+    <Image systemName={p.icon} font={92} fontWeight="ultraLight" foregroundStyle={diag("rgba(255,255,255,0.32)", tint(p.tint || "#FFFFFF", 0.03)) as any} rotationEffect={-12} offset={{ x: 14, y: 20 }} />
+  </ZStack> } : glass(p.tint)
+  const body = <VStack alignment="leading" spacing={12} padding={p.pad === undefined ? 16 : p.pad} frame={{ maxWidth: "infinity", alignment: "leading" }} background={back as any} overlay={edge(r) as any} clipShape={{ type: "rect", cornerRadius: r, style: "continuous" }}>{p.children}</VStack>
   return p.onTap ? <Button action={() => { tap(); p.onTap!() }} buttonStyle="plain">{body}</Button> : body
 }
 // Thin progress bar. tick (0..1) draws a small "where you should be by today" marker.
@@ -92,17 +118,17 @@ export function Bar(p: { pct: number; color?: string; track?: string; h?: number
   const tick = p.tick != null && p.tick > 0 && p.tick < 1 ? p.tick : null
   return <GeometryReader frame={{ maxWidth: "infinity", height: h + 6 }}>
     {(g: any) => <ZStack alignment="leading" frame={{ width: g.size.width, height: h + 6 }}>
-      <Capsule fill={C.ash as any} frame={{ width: g.size.width, height: h }} />
+      <Capsule fill={"rgba(255,255,255,0.12)" as any} frame={{ width: g.size.width, height: h }} />
       {x > 0 ? <Capsule fill={col as any} frame={{ width: Math.max(h, g.size.width * x), height: h }} /> : null}
-      {tick != null ? <RoundedRectangle cornerRadius={1} fill={C.grey as any} frame={{ width: 2, height: h + 6 }} offset={{ x: g.size.width * tick - 1, y: 0 }} /> : null}
+      {tick != null ? <RoundedRectangle cornerRadius={1} fill={"rgba(245,245,247,0.75)" as any} frame={{ width: 2, height: h + 6 }} offset={{ x: g.size.width * tick - 1, y: 0 }} /> : null}
     </ZStack>}
   </GeometryReader>
 }
-// Capsule choice. Off: grey. On: white (or the given colour).
+// Capsule choice. Off: glass. On: off-white (or the given colour, softened).
 export function Chip(p: { label: string; on?: boolean; color?: string; onTap?: () => void; icon?: string }) {
-  const bg = p.on ? (p.color && !isNeutral(p.color) ? p.color : C.cream) : C.ash, fg = p.on ? darkOn(bg) : C.cream
+  const bg = p.on ? (p.color && !isNeutral(p.color) ? p.color : C.cream) : undefined, fg = p.on ? darkOn(bg!) : C.cream
   return <Button action={() => { if (p.onTap) { tap(); p.onTap() } }} buttonStyle="plain">
-    <HStack spacing={6} padding={{ horizontal: 14 }} frame={{ minHeight: 36 }} background={bg as any} clipShape="capsule">
+    <HStack spacing={6} padding={{ horizontal: 14 }} frame={{ minHeight: 36 }} background={(bg || glass()) as any} overlay={bg ? undefined : edge(18) as any} clipShape="capsule">
       {p.icon ? <Image systemName={p.icon} font={13} fontWeight="semibold" foregroundStyle={fg as any} /> : null}
       <Text font={15} fontWeight={p.on ? "semibold" : "regular"} foregroundStyle={fg as any} lineLimit={1} fixedSize>{p.label}</Text>
     </HStack>
@@ -135,13 +161,15 @@ export async function menu(title: string, actions: { label: string; run: () => a
   const i = await Dialog.actionSheet({ title, actions: actions.map((a) => ({ label: a.label, destructive: a.destructive })) })
   if (i != null && i >= 0 && actions[i]) await actions[i].run()
 }
-// Button. Default is the one primary action (blue); grey for secondary, red only for destructive.
+// Button. Default is the one primary action (off-white with dark text, like the + button); glass for secondary,
+// soft red only for destructive.
 export function Pill(p: { label: string; bg?: string; onTap: () => void; icon?: string; wide?: boolean }) {
-  const bg = !p.bg ? C.accent : p.bg === C.ink || p.bg === C.coal ? C.ash : p.bg === C.green || p.bg === C.yellow ? C.accent : p.bg
+  const kind = !p.bg || p.bg === C.accent || p.bg === C.green || p.bg === C.yellow || p.bg === C.cream ? "main" : p.bg === C.red ? "danger" : "glass"
+  const bg = kind === "main" ? C.cream : kind === "danger" ? tint("#D9776A", 0.28) : glass(), fg = kind === "main" ? C.ink : kind === "danger" ? C.red : C.cream
   return <Button action={() => { tap("big"); p.onTap() }} buttonStyle="plain">
-    <HStack spacing={8} padding={{ horizontal: 20 }} frame={p.wide ? { maxWidth: "infinity", minHeight: 50 } : { minHeight: 44 }} background={bg as any} clipShape="capsule">
-      {p.icon ? <Image systemName={p.icon} font={15} fontWeight="semibold" foregroundStyle={darkOn(bg) as any} /> : null}
-      <Text font={17} fontWeight="semibold" foregroundStyle={darkOn(bg) as any} lineLimit={1} fixedSize>{p.label}</Text>
+    <HStack spacing={8} padding={{ horizontal: 20 }} frame={p.wide ? { maxWidth: "infinity", minHeight: 50 } : { minHeight: 44 }} background={bg as any} overlay={kind === "glass" ? edge(25) as any : undefined} clipShape="capsule">
+      {p.icon ? <Image systemName={p.icon} font={15} fontWeight="semibold" foregroundStyle={fg as any} /> : null}
+      <Text font={17} fontWeight="semibold" foregroundStyle={fg as any} lineLimit={1} fixedSize>{p.label}</Text>
     </HStack>
   </Button>
 }
@@ -177,20 +205,23 @@ export function Empty(p: { icon: string; title: string; text?: string }) {
     {p.text ? <T s={15} c={C.dim} align="center">{p.text}</T> : null}
   </VStack>
 }
-// A full page: black ground, large title, scrolling content.
+// A full page: dark ground with soft light behind glass cards, large title, scrolling content.
 export function Page(p: { title?: string; children?: any; trailing?: any; inline?: boolean }) {
-  return <ScrollView background={C.bg as any} navigationTitle={p.inline ? p.title : undefined} navigationBarTitleDisplayMode="inline" toolbar={p.trailing ? { topBarTrailing: p.trailing } : undefined}>
-    <VStack alignment="leading" spacing={16} padding={{ horizontal: 16, bottom: 120, top: 4 }} frame={{ maxWidth: "infinity", alignment: "leading" }}>
-      {p.title && !p.inline ? <Text font={34} fontWeight="bold" foregroundStyle={C.cream as any}>{p.title}</Text> : null}
-      {p.children}
-    </VStack>
-  </ScrollView>
+  return <ZStack navigationTitle={p.inline ? p.title : undefined} navigationBarTitleDisplayMode="inline" toolbar={p.trailing ? { topBarTrailing: p.trailing } : undefined}>
+    <Ambient />
+    <ScrollView scrollContentBackground="hidden">
+      <VStack alignment="leading" spacing={16} padding={{ horizontal: 16, bottom: 120, top: 4 }} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+        {p.title && !p.inline ? <Text font={34} fontWeight="bold" foregroundStyle={C.cream as any}>{p.title}</Text> : null}
+        {p.children}
+      </VStack>
+    </ScrollView>
+  </ZStack>
 }
 // A modal form with Cancel / Save.
 export function Sheet(p: { title: string; children?: any; onSave?: () => Promise<any> | any; saveLabel?: string }) {
   const dismiss = Navigation.useDismiss()
   return <NavigationStack preferredColorScheme="dark" tint={C.accent as any}>
-    <ScrollView background={C.bg as any} navigationTitle={p.title} navigationBarTitleDisplayMode="inline"
+    <ScrollView background={C.solid as any} navigationTitle={p.title} navigationBarTitleDisplayMode="inline"
       toolbar={{
         cancellationAction: <Button title="Cancel" action={() => dismiss()} />,
         confirmationAction: p.onSave ? <Button title={p.saveLabel || "Save"} action={async () => { try { const r = await p.onSave!(); if (r !== false) { tap("ok"); dismiss() } } catch (e) { await fail(e) } }} /> : undefined,

@@ -2,7 +2,7 @@
 // Layout rules (see reports/Finance app UI design patterns.md): one number first, then the review inbox, then a few
 // cards in a fixed order, each opening one screen. Grey cards, white text, colour only where it means something.
 import { VStack, HStack, ZStack, Text, Image, Button, Spacer, ScrollView, RoundedRectangle, NavigationLink, Widget, useState } from "scripting"
-import { C, P, T, Label, Big, Glyph, Card, Bar, Chip, Chips, Segments, Pill, Row, Divider, Head, Empty, Page, Field, EntityForm, tap, anim, useLoad, open, guard, bump } from "./theme"
+import { C, P, T, Label, Big, Glyph, Card, Bar, Chip, Chips, Segments, Pill, Row, Divider, Head, Empty, Page, Field, EntityForm, tint, glass, tap, anim, useLoad, open, guard, bump } from "./theme"
 import { TxnForm, AllocateSheet, txnRow, txnColor } from "./txn"
 import { GoalsPage, DebtsPage, InvestPage, AccountPage, InsightsPage, SetupPage, BankCheck, enableCloudBackup } from "./more"
 
@@ -38,7 +38,7 @@ function PillarPage(p: { k: string }) {
       <Big v={main} size={48} c={main < 0 ? C.red : C.cream} cur="AED" />
       <T s={15} c={C.dim}>{"Assigned " + fmt(ps.assigned[k]) + " · " + (k === "savings" ? "in goals " : k === "debt" ? "repaid " : k === "invest" ? "invested " : "spent ") + fmt(ps.used[k])}</T>
     </VStack>
-    <Bar pct={ps.assigned[k] > 0 ? ps.used[k] / ps.assigned[k] : 0} color={main < 0 ? C.red : d0.bg} h={8} />
+    <Card tint={d0.bg} icon={d0.icon}><Bar pct={ps.assigned[k] > 0 ? ps.used[k] / ps.assigned[k] : 0} color={main < 0 ? C.red : d0.light} h={6} /><T s={13} c={C.dim}>{ps.assigned[k] > 0 ? Math.round((ps.used[k] / ps.assigned[k]) * 100) + "% used" : "Nothing assigned yet"}</T></Card>
     <HStack spacing={8}>
       <Chip label="Add" icon="plus" onTap={() => move(1)} />
       <Chip label="Take out" icon="minus" onTap={() => move(-1)} />
@@ -67,11 +67,29 @@ function PaceChart(p: { days: any[]; planned: number; today: number }) {
       {p.days.map((d: any, i: number) => {
         const past = i <= p.today, v = past ? (pts[i] as number) : p.planned > 0 ? ideal(i) : 0
         const ahead = past && p.planned > 0 && v > ideal(i) * 1.05
-        return <RoundedRectangle key={i} cornerRadius={2} fill={(past ? (ahead ? C.orange : C.cream) : C.ash) as any} frame={{ maxWidth: "infinity", height: Math.max(3, (v / max) * H) }} />
+        return <RoundedRectangle key={i} cornerRadius={2} fill={(past ? (ahead ? C.red : C.cream) : "rgba(255,255,255,0.10)") as any} frame={{ maxWidth: "infinity", height: Math.max(3, (v / max) * H) }} />
       })}
     </HStack>
     <HStack><T s={11} c={C.faint}>1</T><Spacer /><T s={11} c={C.faint}>Today</T><Spacer /><T s={11} c={C.faint}>{String(n)}</T></HStack>
   </VStack>
+}
+
+// One pillar on Home: its colour as a wash on glass, a large faint crystal icon behind, what is left, a thin bar.
+function PillarCard(p: { k: string; ps: any; big?: boolean }) {
+  const k = p.k, d = P[k], ps = p.ps, asg = ps.assigned[k], used = ps.used[k]
+  const left = k === "savings" ? asg : ps.left[k], over = left < 0
+  const dayFrac = (new Date().getDate() - 0.5) / new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()
+  const label = k === "savings" ? "set aside" : k === "debt" ? "left to pay" : k === "invest" ? "to invest" : over ? "over" : "left"
+  return <NavigationLink destination={<PillarPage k={k} />}>
+    <Card tint={d.bg} icon={d.icon} pad={p.big ? 16 : 14}>
+      <VStack alignment="leading" spacing={p.big ? 4 : 2} contentShape="rect">
+        <T s={13} c={C.dim}>{d.name + " · " + label}</T>
+        <T s={p.big ? 36 : 26} w="semibold" c={over ? C.red : C.cream} lines={1}>{fmt(Math.abs(left), { round: true })}</T>
+        <Bar pct={asg > 0 ? used / asg : 0} color={over ? C.red : d.light} h={5} tick={p.big && (k === "needs" || k === "wants") ? dayFrac : undefined} />
+        {p.big ? <T s={12} c={C.dim}>{fmt(used, { round: true }) + " used of " + fmt(asg, { round: true })}</T> : null}
+      </VStack>
+    </Card>
+  </NavigationLink>
 }
 
 export function Home(p: { go: (tab: number) => void }) {
@@ -90,32 +108,35 @@ export function Home(p: { go: (tab: number) => void }) {
   const idealNow = d.planned > 0 ? (d.planned * (today + 1)) / n : 0
   const pace = idealNow > 0 ? Math.round((flow.spent / idealNow - 1) * 100) : null
   const paceText = pace == null ? "" : pace > 5 ? pace + "% ahead of pace" : pace < -5 ? Math.abs(pace) + "% under pace" : "On pace"
-  const paceColor = pace == null ? C.dim : pace > 20 ? C.red : pace > 5 ? C.orange : C.green
+  const paceColor = pace == null ? C.dim : pace > 5 ? C.red : C.green
   const edit = (t: any) => open(<TxnForm id={t.group_id || t.id} />)
   return <Page>
-    <HStack padding={{ top: 6 }}>
+    <HStack padding={{ top: 6 }} spacing={8}>
       <T s={17} w="semibold">{MONTHS[now.getMonth()]}</T>
       <Spacer />
-      <Button action={() => p.go(2)} buttonStyle="plain"><HStack spacing={4} padding={{ horizontal: 12 }} frame={{ minHeight: 30 }} background={C.coal as any} clipShape="capsule"><T s={13} c={C.dim}>{st.name}</T></HStack></Button>
+      <Chip label={st.name} onTap={() => p.go(2)} />
+      {o.inbox > 0 ? <Button action={() => { tap(); p.go(1) }} buttonStyle="plain"><HStack padding={{ horizontal: 12 }} frame={{ minHeight: 36 }} background={glass() as any} clipShape="capsule"><T s={15} w="semibold" c={C.yellow}>{o.inbox + " to review"}</T></HStack></Button> : null}
     </HStack>
 
     <Button action={() => { tap(); anim(() => setHide(!hide)) }} buttonStyle="plain">
-      <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+      <VStack spacing={2} padding={{ vertical: 12 }} frame={{ maxWidth: "infinity" }}>
         <HStack spacing={6}><Label>Safe to spend</Label><Image systemName={hide ? "eye.slash" : "eye"} font={12} foregroundStyle={C.faint as any} /></HStack>
-        {hide ? <Text font={52} fontWeight="semibold" foregroundStyle={C.faint as any}>••••</Text> : <Big v={o.spendable} size={52} c={o.spendable < 0 ? C.red : C.cream} cur="AED" />}
-        <T s={15} c={C.dim}>{hide ? "Tap to show" : o.spendable > 0 ? fmt(Math.floor(o.spendable / left), { round: true }) + " a day for the next " + left + (left === 1 ? " day" : " days") : "More is set aside than you hold. Check Plan."}</T>
+        {hide ? <Text font={64} fontWeight="semibold" foregroundStyle={C.faint as any}>••••</Text> : <Big v={o.spendable} size={66} c={o.spendable < 0 ? C.red : C.cream} cur="AED" />}
+        {hide ? <T s={15} c={C.dim}>Tap to show</T> : o.spendable > 0
+          ? <HStack spacing={4}><T s={15} w="semibold">{fmt(Math.floor(o.spendable / left), { round: true }) + " a day"}</T><T s={15} c={C.dim}>{"for the next " + left + (left === 1 ? " day" : " days")}</T></HStack>
+          : <T s={15} c={C.dim}>More is set aside than you hold. Check Plan.</T>}
       </VStack>
     </Button>
 
     <Card onTap={() => p.go(1)}>
-      <HStack><Label>Spent this month</Label><Spacer />{paceText ? <T s={13} w="semibold" c={paceColor}>{paceText}</T> : null}</HStack>
-      <HStack alignment="lastTextBaseline" spacing={6}><T s={22} w="semibold">{fmt(flow.spent, { round: true })}</T>{d.planned > 0 ? <T s={15} c={C.dim}>{"of " + fmt(d.planned, { round: true }) + " planned"}</T> : <T s={15} c={C.dim}>AED</T>}</HStack>
+      <HStack><Label>Spent this month</Label><Spacer />{paceText ? <HStack padding={{ horizontal: 9, vertical: 3 }} background={tint(paceColor === C.green ? "#5FB68A" : paceColor === C.red ? "#D9776A" : "#C9A46B", 0.2) as any} clipShape="capsule"><T s={12} w="semibold" c={paceColor}>{paceText}</T></HStack> : null}</HStack>
+      <HStack alignment="lastTextBaseline" spacing={6}><T s={30} w="semibold">{fmt(flow.spent, { round: true })}</T>{d.planned > 0 ? <T s={15} c={C.dim}>{"of " + fmt(d.planned, { round: true }) + " planned"}</T> : <T s={15} c={C.dim}>AED</T>}</HStack>
       <PaceChart days={d.days} planned={d.planned} today={today} />
     </Card>
 
     {d.inbox.length ? <Card pad={0}>
       <VStack spacing={0} padding={{ horizontal: 16, top: 6, bottom: 4 }}>
-        <HStack frame={{ minHeight: 44 }}><T s={17} w="semibold">To review</T><T s={17} c={C.dim}>{" " + o.inbox}</T><Spacer /><Button action={() => p.go(1)} buttonStyle="plain"><T s={17} c={C.accent}>Review</T></Button></HStack>
+        <HStack frame={{ minHeight: 44 }}><T s={17} w="semibold">To review</T><T s={17} c={C.dim}>{" " + o.inbox}</T><Spacer /><Button action={() => p.go(1)} buttonStyle="plain"><T s={15} c={C.accent}>Review all</T></Button></HStack>
         {d.inbox.map((t: any) => <VStack key={t.id} spacing={0}><Divider />{txnRow(t, () => edit(t))}</VStack>)}
       </VStack>
     </Card> : null}
@@ -131,19 +152,14 @@ export function Home(p: { go: (tab: number) => void }) {
       <HStack spacing={12}><Glyph icon="tray.and.arrow.down.fill" bg={C.accent} /><VStack alignment="leading" spacing={1}><Label>Waiting for a purpose</Label><T s={20} w="semibold">{fmt(ps.toAssign) + " AED"}</T></VStack><Spacer /><T s={17} c={C.accent}>Assign</T></HStack>
     </Card> : null}
 
-    <Card pad={0}>
-      <VStack spacing={12} padding={16}>
-        <HStack><T s={17} w="semibold">Plan</T><Spacer /><Label>left</Label></HStack>
-        {PILLARS.filter((k: string) => ps.assigned[k] !== 0 || ps.used[k] !== 0).map((k: string) => {
-          const lft = k === "savings" ? ps.assigned[k] : ps.left[k], asg = ps.assigned[k]
-          return <NavigationLink key={k} destination={<PillarPage k={k} />}><VStack spacing={6} contentShape="rect">
-            <HStack spacing={8}><RoundedRectangle cornerRadius={4} fill={P[k].bg as any} frame={{ width: 8, height: 8 }} /><T s={15}>{plainPillar(k)}</T><Spacer /><T s={15} c={lft < 0 ? C.red : C.dim}>{lft < 0 ? fmt(-lft, { round: true }) + " over" : fmt(lft, { round: true })}</T></HStack>
-            <Bar pct={asg > 0 ? ps.used[k] / asg : 0} color={lft < 0 ? C.red : P[k].bg} />
-          </VStack></NavigationLink>
-        })}
-        {PILLARS.every((k: string) => ps.assigned[k] === 0 && ps.used[k] === 0) ? <T s={15} c={C.dim}>When money comes in, give it a purpose: needs, wants, savings, debt or investments.</T> : null}
-      </VStack>
-    </Card>
+    <Head title="Your plan" action="Move money" onAction={() => p.go(2)} />
+    {PILLARS.every((k: string) => ps.assigned[k] === 0 && ps.used[k] === 0)
+      ? <Card><T s={15} c={C.dim}>When money comes in, give it a purpose: needs, wants, savings, debt or investments.</T></Card>
+      : <VStack spacing={10}>
+        <PillarCard k="needs" ps={ps} big />
+        <HStack spacing={10}><PillarCard k="wants" ps={ps} /><PillarCard k="savings" ps={ps} /></HStack>
+        <HStack spacing={10}><PillarCard k="debt" ps={ps} /><PillarCard k="invest" ps={ps} /></HStack>
+      </VStack>}
 
     {d.up.length ? <Card pad={0}>
       <VStack spacing={0} padding={{ horizontal: 16, top: 6, bottom: 4 }}>

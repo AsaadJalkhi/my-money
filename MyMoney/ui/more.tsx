@@ -5,7 +5,7 @@ import { TxnForm, CategoryPicker, txnRow } from "./txn"
 import * as _c1 from "../core/money"
 const { fmt, toMinor, startOfMonth, dayLabel, timeLabel, isoDate, DAY } = _c1 as any
 import * as _c2 from "../core/db"
-const { getSetting, setSetting, dbPath } = _c2 as any
+const { getSetting, setSetting, dbPath, eraseAll } = _c2 as any
 import * as L_ from "../core/ledger"
 const L: any = L_
 import * as I_ from "../core/insights"
@@ -13,7 +13,7 @@ const I: any = I_
 import * as _c3 from "../core/capture"
 const { parseReceipt, recognise, receiptMatches, capture, captureLog, captureStats, captureForce, balanceChecks } = _c3 as any
 import * as _b1 from "../core/backup"
-const { autoBackup, backupStatus, listBackups, syncReminders } = _b1 as any
+const { autoBackup, backupStatus, listBackups, syncReminders, keepCopy } = _b1 as any
 
 declare const Photos: any, Vision: any, FileManager: any, DocumentPicker: any, ShareSheet: any, Data: any, LocalAuth: any, Pasteboard: any
 
@@ -285,6 +285,17 @@ async function restoreText(text: string, label: string) {
   bump()
   await Dialog.alert({ title: "Restored", message: b.counts.txns + " transactions are back." })
 }
+async function startOver() {
+  if (!(await Dialog.confirm({ title: "Erase everything?", message: "All accounts, payments, plans, debts, goals and captured messages will be deleted. A backup copy is saved first.", confirmLabel: "Erase", cancelLabel: "Cancel" } as any))) return
+  try { await keepCopy("before-erase") } catch (e) {
+    if (!(await Dialog.confirm({ title: "The backup copy failed", message: String(e) + "\n\nErase anyway, with no copy?", confirmLabel: "Erase anyway", cancelLabel: "Cancel" } as any))) return
+  }
+  await guard(() => eraseAll())
+  try { Notification.removeAllPendingsOfCurrentScript() } catch (e) {}
+  await Dialog.alert({ title: "Erased", message: "The app will close now. Open My Money again to set it up from the start." })
+  Script.exit()
+}
+
 function DataPage() {
   const [priv, setPriv] = useState(true)
   const now = Date.now(), from = startOfMonth(now, -2)
@@ -329,6 +340,9 @@ function DataPage() {
     <T s={14} c={C.dim}>The complete app data in one file you choose where to keep (different from a report). Restoring checks the file is complete before touching anything.</T>
     <Pill label="Save a backup file" icon="square.and.arrow.down" wide onTap={async () => { try { await exportFile("my-money-backup-" + isoDate(now) + ".json", await I.backupJSON()); await setSetting("last_backup", now); bump() } catch (e) { fail(e) } }} />
     <Pill label="Restore from a backup file" bg={C.ash} icon="arrow.counterclockwise" wide onTap={restore} />
+    <Head title="Start over" />
+    <T s={14} c={C.dim}>Erase every account, payment, plan, debt, goal and captured message, and go back to the welcome screen. A full copy is saved first, so this can be undone: "Restore a daily copy" above lists it as "before-erase". Your Shortcuts automations keep working.</T>
+    <Pill label="Erase everything and start over" bg={C.red} icon="trash" wide onTap={startOver} />
     <T s={12} c={C.faint}>{"Database: " + dbPath() + " (on this device only)."}</T>
   </Page>
 }

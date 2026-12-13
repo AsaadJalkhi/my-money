@@ -311,6 +311,16 @@ async function identity(label) {
     var ms = Date.now() - t0
     ok(ms < 3000, "20k transactions: dashboard + list + analytics in " + ms + "ms (includes ~25 process launches of the test harness)")
     console.log("perf: " + ms + "ms for overview+list+analytics over 20k txns")
+
+    // --- start over: everything gone, defaults back, welcome screen next time
+    var cats0 = (await all("SELECT COUNT(*) n FROM categories WHERE id LIKE 'c_%'", []))[0].n
+    await eraseAll()
+    eq((await all("SELECT COUNT(*) n FROM txns", []))[0].n, 0, "erase: no transactions left")
+    eq((await all("SELECT COUNT(*) n FROM accounts", []))[0].n, 0, "erase: no accounts left")
+    eq((await all("SELECT COUNT(*) n FROM captures", []))[0].n, 0, "erase: capture log emptied")
+    ok((await all("SELECT COUNT(*) n FROM categories", []))[0].n > 0 && (await all("SELECT COUNT(*) n FROM strategies", []))[0].n > 0, "erase: default categories and strategies back")
+    eq(await getSetting("onboarded", false), false, "erase: welcome screen shows again")
+    eq(String(await getSetting("schema", 0)), String(SCHEMA_VERSION), "erase: schema number kept")
     console.log(failed ? "FAILED " + failed + " (passed " + passed + ")" : "ALL PASSED (" + passed + " checks)")
   } catch (e) { console.log("FAIL crashed: " + e + "\n" + (e.stack || "")) }
 })()

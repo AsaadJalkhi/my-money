@@ -135,7 +135,7 @@ export const DEFAULT_STRATEGIES = [
   ["wealth", "Wealth building", 40, 15, 20, 0, 25, "Debts handled. Prioritise long-term growth."],
 ]
 
-function seed() {
+export function seed() {
   const s = []
   let sort = 0
   for (const [name, icon, cls, kids] of DEFAULT_CATS) {
@@ -159,3 +159,12 @@ export function setSettingStep(key, value) {
 }
 export async function setSetting(key, value) { return tx([setSettingStep(key, value)]) }
 export { uid }
+
+// Start over: empty every table and put back only the defaults (categories, strategies). Settings go too, so the
+// app shows the welcome screen again. The caller makes a backup first.
+export async function eraseAll() {
+  const steps = TABLES.map((t) => step("DELETE FROM " + t))
+  seed().forEach((s) => steps.push(s))
+  steps.push(step("INSERT INTO settings(key,value) VALUES('schema',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [String(MIGRATIONS.length)]))
+  await tx(steps)
+}

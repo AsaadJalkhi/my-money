@@ -28,7 +28,7 @@ function Welcome(p: { done: () => void }) {
   }
   return <Page>
     <VStack alignment="leading" spacing={8} padding={{ top: 24 }}>
-      <Glyph icon="asterisk" bg={C.accent} size={52} />
+      <Glyph icon="leaf.fill" bg="#5E8BD6" size={52} />
       <T s={34} w="bold">My Money</T>
       <T s={17} c={C.dim}>Every dirham has a place, a purpose and a history. Start with where your money is right now; everything can be changed later.</T>
     </VStack>
@@ -44,25 +44,28 @@ function Welcome(p: { done: () => void }) {
   </Page>
 }
 
-// Floating tab bar in the iOS 26 style: a glass capsule with four tabs, and the one primary action (+) beside it.
+// Floating tab bar in the iOS 26 style: a Liquid Glass capsule with four tabs (the open one lit), and the one
+// primary action (+) beside it as an off-white circle.
+declare const UIGlass: any
+const glassy = (shape: any) => { try { return typeof UIGlass !== "undefined" ? { glass: UIGlass.regular().interactive(), shape } : true } catch (e) { return true } }
 function TabBar(p: { tab: number; go: (i: number) => void }) {
   const item = (i: number, icon: string, label: string) => <Button key={i} action={() => { tap(); anim(() => p.go(i)) }} buttonStyle="plain">
-    <VStack spacing={2} frame={{ width: 64, height: 54 }}>
-      <Image systemName={icon} font={20} fontWeight="medium" foregroundStyle={(p.tab === i ? C.accent : C.dim) as any} />
-      <Text font={10} fontWeight="semibold" foregroundStyle={(p.tab === i ? C.accent : C.dim) as any}>{label}</Text>
+    <VStack spacing={2} frame={{ width: 66, height: 50 }} background={(p.tab === i ? "rgba(255,255,255,0.14)" : "clear") as any} clipShape="capsule">
+      <Image systemName={icon} font={19} fontWeight="medium" foregroundStyle={(p.tab === i ? C.cream : C.dim) as any} />
+      <Text font={10} fontWeight="semibold" foregroundStyle={(p.tab === i ? C.cream : C.dim) as any}>{label}</Text>
     </VStack>
   </Button>
   return <HStack spacing={12} padding={{ horizontal: 16, bottom: 4 }}>
-    <HStack spacing={0} padding={{ horizontal: 6 }} frame={{ height: 62 }} glassEffect={true} clipShape="capsule">
+    <HStack spacing={0} padding={{ horizontal: 6 }} frame={{ height: 62 }} glassEffect={glassy("capsule") as any}>
       {item(0, "house.fill", "Home")}
       {item(1, "list.bullet", "Activity")}
       {item(2, "chart.pie.fill", "Plan")}
-      {item(3, "ellipsis.circle.fill", "More")}
+      {item(3, "ellipsis", "More")}
     </HStack>
     <Spacer />
     <Button action={() => { tap("big"); open(<TxnForm />) }} buttonStyle="plain">
-      <ZStack frame={{ width: 62, height: 62 }} background={C.accent as any} clipShape="circle" glassEffect={true}>
-        <Image systemName="plus" font={24} fontWeight="semibold" foregroundStyle={C.cream as any} />
+      <ZStack frame={{ width: 62, height: 62 }} background={C.cream as any} clipShape="circle" shadow={{ color: "rgba(0,0,0,0.45)", radius: 14, y: 6 }}>
+        <Image systemName="plus" font={26} fontWeight="regular" foregroundStyle={C.ink as any} />
       </ZStack>
     </Button>
   </HStack>

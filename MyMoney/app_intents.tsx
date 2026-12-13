@@ -60,7 +60,7 @@ export const VoidIntent = AppIntentManager.register({
 const shape = { type: "rect", cornerRadius: 18, style: "continuous" } as any
 const tintOf = (hex: string) => "rgba(" + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") + ",0.18)"
 function Tile(p: { intent: any; label: string; sub?: string; icon?: string; bg: string; fg?: string }) {
-  const fg = p.fg || (p.bg === C.cream || p.bg === C.gold ? "#000000" : C.cream)
+  const fg = p.fg || (p.bg === C.cream || p.bg === C.accent ? C.ink : C.cream)
   return <Button intent={p.intent} buttonStyle="plain">
     <HStack spacing={8} padding={{ horizontal: 12 }} frame={{ maxWidth: "infinity", minHeight: 44, alignment: "leading" }} background={p.bg as any} clipShape={shape}>
       {p.icon ? <Image systemName={p.icon} font={14} fontWeight="semibold" foregroundStyle={fg as any} /> : null}
@@ -73,7 +73,7 @@ function Tile(p: { intent: any; label: string; sub?: string; icon?: string; bg: 
 }
 function Shell(p: { children?: any; icon: string; iconBg: string; title: string; sub: string }) {
   const neutral = p.iconBg === C.ash || p.iconBg === C.coal || p.iconBg === C.cream || p.iconBg === C.ink
-  return <VStack alignment="leading" spacing={12} padding={16} frame={{ maxWidth: "infinity", alignment: "leading" }} background={C.coal as any} clipShape={{ type: "rect", cornerRadius: 26, style: "continuous" }}>
+  return <VStack alignment="leading" spacing={12} padding={16} frame={{ maxWidth: "infinity", alignment: "leading" }} background={C.solid as any} clipShape={{ type: "rect", cornerRadius: 26, style: "continuous" }}>
     <HStack spacing={12}>
       <ZStack frame={{ width: 38, height: 38 }}><Circle fill={(neutral ? C.ash : tintOf(p.iconBg)) as any} /><Image systemName={p.icon} font={16} fontWeight="semibold" foregroundStyle={(neutral ? C.cream : p.iconBg) as any} /></ZStack>
       <VStack alignment="leading" spacing={1}>
@@ -103,7 +103,7 @@ export const PaymentSnippet = AppIntentManager.register({
     </HStack>
     const acctList: any[] = t.account_id ? [] : await accounts(false)
     const acct = t.account_id ? (await accounts(true)).find((a: any) => a.id === t.account_id) : null
-    const head = { icon: t.status === "void" ? "xmark" : k.icon, iconBg: t.status === "pending" ? C.orange : t.kind === "expense" ? C.accent : k.bg, title: t.merchant || k.name, sub: (acct ? acct.name + " · " + fmt(acct.bal) + " left" : "Account not recognised") + " · " + timeLabel(t.ts) }
+    const head = { icon: t.status === "void" ? "xmark" : k.icon, iconBg: t.status === "pending" ? "#C9A46B" : t.kind === "expense" ? "#5E8BD6" : k.bg, title: t.merchant || k.name, sub: (acct ? acct.name + " · " + fmt(acct.bal) + " left" : "Account not recognised") + " · " + timeLabel(t.ts) }
     const done = (label: string, bg: string) => <HStack spacing={8}>
       <HStack spacing={8} padding={{ horizontal: 14 }} frame={{ maxWidth: "infinity", minHeight: 44, alignment: "leading" }} background={C.ash as any} clipShape={shape}>
         <Image systemName="checkmark" font={14} fontWeight="semibold" foregroundStyle={bg as any} />
@@ -147,7 +147,7 @@ export const PaymentSnippet = AppIntentManager.register({
       {amount}
       {peerRow}
       <HStack spacing={8}>
-        <Tile intent={ConvertIntent({ id, patch: { kind: "income" } })} label="Income" sub="Earned" icon="arrow.down.left" bg={C.accent} />
+        <Tile intent={ConvertIntent({ id, patch: { kind: "income" } })} label="Income" sub="Earned" icon="arrow.down.left" bg={C.cream} />
         <Tile intent={ConvertIntent({ id, patch: { kind: "refund" } })} label="Refund" sub="Money back" icon="arrow.uturn.backward" bg={C.ash} />
       </HStack>
       <HStack spacing={8}>
@@ -168,8 +168,8 @@ export const PaymentSnippet = AppIntentManager.register({
       {debt ? <HStack spacing={8}><Tile intent={ConvertIntent({ id, patch: { kind: "debt_payment", debt_id: debt.id } })} label={debt.name + " repayment"} sub={fmt(debt.balance) + " owed"} icon="creditcard.fill" bg={C.ash} /></HStack> : null}
       {opts.filter((o, i) => opts.findIndex((x) => x.category_id === o.category_id) === i).slice(0, 3).map((o: any) => <HStack key={o.category_id} spacing={6}>
         <Text font={17} foregroundStyle={C.cream as any} lineLimit={1} minScaleFactor={0.7} frame={{ maxWidth: "infinity", alignment: "leading" }}>{o.name}</Text>
-        <VStack frame={{ width: 84 }}><Tile intent={CategorizeIntent({ id, category_id: o.category_id, cls: "need" })} label="Need" bg={o.cls !== "want" ? C.accent : C.ash} /></VStack>
-        <VStack frame={{ width: 84 }}><Tile intent={CategorizeIntent({ id, category_id: o.category_id, cls: "want" })} label="Want" bg={o.cls === "want" ? C.accent : C.ash} /></VStack>
+        <VStack frame={{ width: 84 }}><Tile intent={CategorizeIntent({ id, category_id: o.category_id, cls: "need" })} label="Need" bg={o.cls !== "want" ? C.cream : C.ash} /></VStack>
+        <VStack frame={{ width: 84 }}><Tile intent={CategorizeIntent({ id, category_id: o.category_id, cls: "want" })} label="Want" bg={o.cls === "want" ? C.cream : C.ash} /></VStack>
       </HStack>)}
       <HStack spacing={8}>
         <Tile intent={LaterIntent({ id })} label="Later" icon="clock" bg={C.ash} />

@@ -5,7 +5,7 @@ import * as _m from "./core/money"
 const { fmt } = _m as any
 
 declare const Storage: any
-const INK = "#000000", CREAM = "#FFFFFF", RED = "#FF453A", ACCENT = "#0A84FF", GREY = "#2C2C2E", DIM = "rgba(235,235,245,0.6)"
+const INK = "#08080A", CREAM = "#F5F5F7", RED = "#F0897C", ACCENT = "#F5F5F7", GREY = "rgba(255,255,255,0.14)", DIM = "rgba(245,245,247,0.56)"
 
 function View() {
   const safe = Storage.get("mm_safe", { shared: true })
@@ -24,7 +24,7 @@ function View() {
     <Text font={small ? 30 : 38} fontWeight="semibold" foregroundStyle={(show && safe < 0 ? RED : CREAM) as any} lineLimit={1} minScaleFactor={0.5}>{safe == null ? "Open app" : show ? fmt(safe, { round: true }) : "•••••"}</Text>
     <Spacer />
     <HStack spacing={8}>
-      {round("plus", ACCENT, CREAM, run({ add: "1" }))}
+      {round("plus", ACCENT, INK, run({ add: "1" }))}
       {round("camera.fill", GREY, CREAM, run({ scan: "1" }))}
       <Spacer />
       {small ? null : <Text font={11} foregroundStyle={DIM as any}>AED</Text>}

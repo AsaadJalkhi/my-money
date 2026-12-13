@@ -53,6 +53,15 @@ export async function backupStatus() {
   return { auto: await getSetting("auto_backup", 0), cloud: await getSetting("cloud_backup", 0), on: !!(await getSetting("icloud_backup", false)), available: !!cloudBackupDir(), error: await getSetting("backup_error", ""), manual: await getSetting("last_backup", 0), txns: n ? n.n : 0 }
 }
 // Newest first, from both places.
+// A named copy kept outside the 14-day rotation (used before "Start over"). Returns the file path.
+export async function keepCopy(label) {
+  const text = await backupJSON()
+  ensure(localBackupDir())
+  const path = localBackupDir() + "/" + label + "-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".json"
+  FileManager.writeAsStringSync(path, text)
+  return path
+}
+
 export function listBackups() {
   const out = []
   const add = (dir, where) => { for (const n of names(dir)) if (/\.json$/.test(n)) out.push({ name: n, path: dir + "/" + n, where }) }
