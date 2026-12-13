@@ -1,0 +1,9 @@
+.DS_Store
+*.zip
+.claude/settings.local.json
+node_modules/
+
+# Claude project notes: kept on the Mac, never published
+CLAUDE.md
+NOW.md
+_project/
