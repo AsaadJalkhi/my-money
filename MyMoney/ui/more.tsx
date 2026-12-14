@@ -349,7 +349,7 @@ function DataPage() {
 
 // ---------- captured messages: everything the Shortcuts automation delivered, and what became of it ----------
 const CAP: any = { new: ["Recorded", C.green], duplicate: ["Repeat · counted once", C.grey], paired: ["Other half of a transfer", C.grey], ignored: ["Ignored", C.orange], declined: ["Declined", C.grey], empty: ["Arrived empty", C.red], error: ["Error", C.red] }
-const WHY: any = { otp: "a one-time code", reminder: "a reminder, not a payment", promo: "an advert", "no amount": "no amount in it" }
+const WHY: any = { otp: "a one-time code", reminder: "a reminder, not a payment", promo: "an advert", "no amount": "no amount in it", hold: "a hold or approval request; the real payment comes in its own message" }
 function CapturesPage() {
   const list: any[] = useLoad(() => captureLog(120)) || []
   const copy = async () => {

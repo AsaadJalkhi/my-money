@@ -303,6 +303,39 @@ async function identity(label) {
     eq(dsl.length, Math.round((startOfMonth(Date.now(), 1) - ds0) / DAY), "one entry per day of the month")
     eq(dsl.reduce(function (a, d) { return a + d.v }, 0), (await periodFlow(ds0, startOfMonth(Date.now(), 1))).spent, "daily spend adds up to the month's spending")
 
+    // --- real UAE bank message formats (wording copied, every number and name invented)
+    var bot = await saveAccount({ name: "BOTIM Money", type: "wallet", match: "botim,payby", opening: 50000 })
+    var pn = function (x) { return parseNotification(x) }
+    eq(pn("Mashreq Debit Card ending 1111 was used for a transaction of AED 12.50 at SAMPLE GROCERY L.L. on Friday, 21 August 2026, 8:59 pm. Available balance: AED 197.14").merchant, "SAMPLE GROCERY", "mashreq card: shop name without L.L.")
+    eq(pn("Mashreq Debit Card ending 1111 was used for a transaction of USD 20.00 at EXAMPLE* AI SUB on <DayDdMmYYYY><HH:MM am/pm>. Available balance: AED 3,300.10").currency, "USD", "mashreq card in USD")
+    eq(pn("Request received for fund transfer of AED 300 (excl. applicable charges) with ref. no. MLC0000000000000. Contact +971 4 000 0000 if you haven't initiated this.").type, "expense", "mashreq fund transfer request is money going out")
+    eq(pn("Dear Customer, your authorization code for cardless cash withdrawal with Transaction Reference number MBX000001, has been redeemed at Mashreq ATM SDU0000").type, "ignore", "cardless cash: no amount, ignored")
+    eq(pn("Important reminder. Our systems in the UAE will be under maintenance from 2:15 to 10:30 am (UAE time) on Monday, 7 December 2026. During this period, transactions on your cards may not be available.").type, "ignore", "maintenance notice ignored")
+    eq(pn("You have made a purchase of AED 20.50 on 27/10/2026 11:40 with your card ending 3333 at DUBAI TAXI             DUBAI. Available balance is AED 610.74").merchant, "DUBAI TAXI", "botim purchase: city removed")
+    eq(pn("You have made a Pre-auth Purchase of USD 1.10 on 10/11/2026 04:23 with your card ending 3333 at EXAMPLE SINGAPORE. Available balance is AED 18.55").reason, "hold", "pre-auth hold not counted")
+    eq(pn("A payment of USD 1.10 to Example with card ending XXX3333, needs your confirmation. Please log in to your BOTIM app to authorize").reason, "hold", "approval request not counted")
+    eq(pn("Transaction of AED 16.99 declined due to insufficient funds at SAMPLE DEPT. DUBAI . Required: 16.99 AED, Available: 2.73 AED. Load your wallet in the APP.").type, "declined", "botim declined")
+    var fr = pn("Your friend [+971-500000000] has transferred [AED 100.00] to your PayBy wallet. Check your balance on PayBy: https://example.com/launch")
+    eq([fr.type, fr.amount, fr.merchant], ["income", 10000, "Friend +971-500000000"], "botim: money from a friend is income")
+    eq(pn("Your local transfer of AED 150 to Sam Example from your account number 66XXXX4444 was processed.").type, "expense", "wio local transfer is money going out")
+    eq(pn("Verification of your Wio Personal card ending with 5555 performed by Shopify was successful.").type, "ignore", "card verification ignored")
+    // ATM at another bank from the wallet card -> moved to Cash
+    var cashAcct = (await accounts(false)).find(function (a) { return a.type === "cash" && a.purpose === "spend" })
+    var cb0 = await bal(cashAcct.id)
+    await capture("You have withdrawn AED 60.00 on 13/12/2026 19:34 with your card ending 3333 at SAMPLE BANK DUBAI UAE. Available balance is AED 5.64", "botim money")
+    eq([await bal(cashAcct.id) - cb0, await bal(bot)], [6000, 44000], "botim ATM withdrawal moves money to Cash")
+    // a Mashreq card payment at BOTIM MONEY is a wallet top-up
+    var mb0 = await bal(mash), bb0 = await bal(bot)
+    await capture("Mashreq Debit Card ending 1111 was used for a transaction of AED 100.00 at BOTIM MONEY on Thursday, 20 August 2026, 10:32 pm. Available balance: AED 485.14", "Mashreq")
+    eq([await bal(mash) - mb0, await bal(bot) - bb0], [-10000, 10000], "card payment to my own wallet is a top-up, not spending")
+    // Wio transfer to myself + Mashreq deposit of the same amount = one transfer
+    var wb0 = await bal(wio), mb1 = await bal(mash), sp0 = (await periodFlow(startOfMonth(Date.now()), Date.now() + DAY)).spent
+    await capture("Your local transfer of AED 270 to Sam Example from your account number 66XXXX4444 was processed.", "WioPersonal")
+    var dep = await capture("AED 270.00 has been deposited to your account no. XXXXXXXX2222. Login to Mobile or Online Banking for details.", "Mashreq")
+    eq(dep.state, "paired", "deposit pairs with the transfer sent a moment ago")
+    eq([await bal(wio) - wb0, await bal(mash) - mb1], [-27000, 27000], "transfer between my accounts moves the money")
+    eq((await periodFlow(startOfMonth(Date.now()), Date.now() + DAY)).spent, sp0, "a transfer to myself is not spending")
+
     // --- performance with a large fictional history (inserted directly, then queried through the ledger)
     var big = ["BEGIN;"]
     for (var i = 0; i < 20000; i++) big.push("INSERT INTO txns(id,ts,kind,status,reviewed,account_id,amount,currency,rate,aed,merchant,source,created) VALUES('p" + i + "'," + (now - i * 3600000) + ",'expense','posted',1,'" + wio + "',-" + (500 + (i % 90) * 37) + ",'AED',1,-" + (500 + (i % 90) * 37) + ",'Shop " + (i % 40) + "','manual'," + now + ");INSERT INTO splits(id,txn_id,amount,category_id,cls) VALUES('ps" + i + "','p" + i + "'," + (500 + (i % 90) * 37) + ",'c_food_groceries','need');")

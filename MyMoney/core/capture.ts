@@ -13,12 +13,24 @@ const OTP = /\b(otp|one[- ]time|verification code|passcode|do not share|don'?t s
 const DECLINED = /\b(declined|failed|unsuccessful|not successful|insufficient|rejected|could ?n[o']t be (completed|processed)|blocked)\b|مرفوض|رفض|فشل/i
 const REMIND = /\b(is due|are due|due (on|by|in|tomorrow|today)|will be (debited|deducted|charged|collected)|upcoming (payment|installment)|payment reminder)\b/i
 const REFUND = /\b(refund(ed)?|reversal|reversed|returned to your)\b|استرداد|استرجاع/i
-const INCOME = /\b(credited|received|deposit(ed)?|salary|incoming|has been added|sent you|paid you|cash ?in)\b|إيداع|ايداع|راتب|استلام|استلمت/i
-const EXPENSE = /\b(purchase|spent|debited|paid|payment|pos|used (for|at)|for using|charged|withdraw(n|al)|deducted|you sent|transfer(red)? to|sent to|bought)\b|خصم|شراء|سحب|دفع/i
-const STRONG_IN = /\b(credited|received from|you(?:'ve| have)? received|salary|deposit(ed)?|sent you|paid you)\b/i
+const INCOME = /\b(credited|received|deposit(ed)?|salary|incoming|has been added|sent you|paid you|cash ?in)\b|\bhas transferred\b[\s\S]{0,40}?\bto your\b|إيداع|ايداع|راتب|استلام|استلمت/i
+const EXPENSE = /\b(purchase|spent|debited|paid|payment|pos|used (for|at)|for using|charged|withdraw(n|al)|deducted|you sent|transfer(red)? to|sent to|bought)\b|\byour (?:local |international |own )?transfer of\b|خصم|شراء|سحب|دفع/i
+const STRONG_IN = /\b(credited|received from|you(?:'ve| have)? received|salary|deposit(ed)?|sent you|paid you)\b|\bhas transferred\b[\s\S]{0,40}?\bto your\b/i
 const PAY_TO = /\b(payment|paid|purchase|sent|transfer(red)?)\b[\s\S]{0,60}?\b(to|at)\b/i
 const PROMO = /\b(offers?|% off|discount|cashback on|win|apply now|pre-?approved|eligible)\b/i
-const ATM = /\b(atm|cash withdrawal|cash wdl)\b/i
+const ATM = /\b(atm|cash withdrawal|cash wdl|you have withdrawn)\b/i
+// Holds and approval requests: the real payment arrives in its own message, so these must not count.
+const HOLD = /\bpre-?auth(ori[sz]ation|ori[sz]ed)?\b|\bneeds your (confirmation|approval)\b|\bto authori[sz]e\b/i
+// The bank confirms a transfer I asked for ("Request received for fund transfer of AED 300"): money going out.
+const OUT_REQ = /\brequest received for (?:a |your )?(?:fund |funds |local |international )?transfer\b/i
+const PLACE = /\s+(dubai|abu dhabi|sharjah|ajman|al ain|ras al khaimah|fujairah|umm al quwain|uae|ae|are|singapore|usa|us|gbr|irl|nld)$/i
+// "SAMPLE ZONE SUPERMAR    Dubai" -> "SAMPLE ZONE SUPERMAR"; "SHOP L.L." -> "SHOP"
+function cleanMerchant(m) {
+  if (!m) return m
+  let x = m.replace(/\s+/g, " ").trim()
+  for (let i = 0; i < 3; i++) x = x.replace(PLACE, "").replace(/\s+(l\.?\s?l\.?\s?c?\.?|llc|l)$/i, "").trim()
+  return x || m.trim()
+}
 const MOVE = /\b(transfer(red)?|moved|sent|received)\b/i
 
 function latin(s) { return s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/٫/g, ".").replace(/٬/g, ",") }
@@ -29,6 +41,8 @@ export function parseNotification(text) {
   if (!t) { out.type = "ignore"; out.reason = "empty"; return out }
   if (OTP.test(t)) { out.type = "ignore"; out.reason = "otp" }
   else if (DECLINED.test(t)) out.type = "declined"
+  else if (HOLD.test(t)) { out.type = "ignore"; out.reason = "hold" }
+  else if (OUT_REQ.test(t)) { out.type = "expense"; out.move = true }
   else if (REMIND.test(t)) { out.type = "ignore"; out.reason = "reminder" }
   else if (REFUND.test(t)) out.type = "refund"
   else {
@@ -55,7 +69,12 @@ export function parseNotification(text) {
   if (found.length) { out.amount = found[0].amount; out.currency = found[0].currency; out.alts = found.slice(1) }
   const stop = "(?=\\s+(?:on|with|using|via|card|ending|avl|available|bal|ref|dated?|at \\d|is|has|was|from|for)\\b|[.,;:(]|$)"
   const pick = (words) => { const r = new RegExp("\\b(?:" + words + ")\\s+([A-Za-z0-9&'*\\-][A-Za-z0-9&'*\\- ]{1,38}?)" + stop, "i").exec(t); return r ? r[1].trim() : null }
-  out.merchant = out.type === "income" || out.type === "refund" ? pick("from|by") || pick("at|to") : pick("at|to|@") || pick("from")
+  out.merchant = out.type === "income" || out.type === "refund" ? pick("from|by") || pick("at|to") : pick("at|@") || pick("to") || pick("from")
+  const friend = /\byour friend\s*\[?\s*([+\d][\d\- ]{5,})\]?/i.exec(t)
+  if (friend) out.merchant = "Friend " + friend[1].trim()
+  if (OUT_REQ.test(t)) out.merchant = "Transfer out"
+  out.merchant = cleanMerchant(out.merchant)
+  if (out.type === "expense" || out.type === "income") out.move = out.move || /\btransfer(red)?\b|\bdeposited\b/i.test(t)
   if (out.merchant && /^(your|the|my|a|an|card|account|acct|you)\b/i.test(out.merchant)) out.merchant = null
   if (!out.merchant) { const ar = /(?:لدى|عند)\s+([^\d.,،]{2,40}?)(?=\s+(?:بتاريخ|الرصيد|رصيد)|[.,،]|$)/.exec(t); if (ar) out.merchant = ar[1].trim() }
   if (out.atm && out.type === "expense") out.merchant = "ATM withdrawal"
@@ -121,6 +140,8 @@ async function place(p, app, key) {
   // "sent to X" / "received from X": the part after to/from names the other side, so it must not pick my account
   let head = p.text, tail = ""
   if (MOVE.test(p.text) && (p.type === "expense" || p.type === "income")) { const i = p.text.search(p.type === "expense" ? /\bto\b/i : /\bfrom\b/i); if (i > 0) { head = p.text.slice(0, i); tail = p.text.slice(i) } }
+  // the shop name must not pick the account ("at BOTIM MONEY" paid from the Mashreq card)
+  if (p.merchant && p.type === "expense") { const i = head.toLowerCase().indexOf(p.merchant.toLowerCase()); if (i >= 0) head = head.slice(0, i) + head.slice(i + p.merchant.length) }
   let acct = matchAccount(accts, (app || "") + " " + head, p.last4)
   if (!acct && tail) { acct = matchAccount(accts, (app || "") + " " + p.text, p.last4); tail = "" }
   let amount = p.amount, currency = p.currency, note = null
@@ -143,6 +164,8 @@ async function place(p, app, key) {
     let other = null
     if (p.atm && kind === "expense") other = accts.find((a) => a.type === "cash" && a.purpose === "spend" && a.currency === acct.currency && a.id !== acct.id) || null
     else if (tail) other = ownAccountIn(accts, acct, tail)
+    // a card payment "at BOTIM MONEY" when BOTIM Money is one of my accounts: a top-up, not spending
+    if (!other && kind === "expense" && p.merchant) other = ownAccountIn(accts, acct, p.merchant)
     if (other) {
       const from = kind === "expense" ? acct : other, to = kind === "expense" ? other : acct
       const id = await saveTxn({ kind: "transfer", account_id: from.id, to_account_id: to.id, amount, ts: now, merchant: p.atm ? "ATM withdrawal" : null, status: "posted", reviewed: 1, source: "notif", raw, dedupe: key })
@@ -152,6 +175,12 @@ async function place(p, app, key) {
   }
   const id = await saveTxn({ kind, account_id: acct ? acct.id : null, currency, amount, merchant: p.merchant, ts: now, status: sure ? "posted" : "pending", reviewed: 0, source: "notif", raw, dedupe: key, note })
   if (sure) await noteBankBalance(acct, p)
+  // one bank says "transfer of 300 sent", another says "300 deposited": the same money moving between my accounts
+  if (sure && p.move && (kind === "expense" || kind === "income")) {
+    const peer = await one("SELECT id FROM txns WHERE source='notif' AND reviewed=0 AND status='posted' AND group_id IS NULL AND kind=? AND account_id!=? AND currency=? AND ABS(amount)=? AND created>? AND (raw LIKE '%transfer%' OR raw LIKE '%deposited%') ORDER BY created DESC LIMIT 1",
+      [kind === "expense" ? "income" : "expense", acct.id, currency, amount, now - 2 * DAY])
+    if (peer) return { id: await mergeTransfer(id, peer.id), state: "paired" }
+  }
   return { id, state: "new" }
 }
 // "Add again": the same text really was a second, separate payment.
