@@ -303,6 +303,15 @@ async function identity(label) {
     eq(dsl.length, Math.round((startOfMonth(Date.now(), 1) - ds0) / DAY), "one entry per day of the month")
     eq(dsl.reduce(function (a, d) { return a + d.v }, 0), (await periodFlow(ds0, startOfMonth(Date.now(), 1))).spent, "daily spend adds up to the month's spending")
 
+    // --- home-screen widget data
+    var wd = await widgetData()
+    eq([wd.safe, wd.week.length, wd.today], [(await overview()).spendable, 7, Math.max(0, Math.round((await dailySpend(startOfDay(Date.now()), startOfDay(Date.now()) + DAY))[0].v))], "widget: safe to spend, 7 days, today matches daily spend")
+    ok(wd.monthFrac > 0 && wd.monthFrac < 1 && wd.perDay >= 0 && wd.perDay <= Math.max(0, wd.safe), "widget: month share and per-day amount in range")
+    var ld = await one("SELECT merchant FROM txns WHERE status='posted' AND source<>'manual' ORDER BY ts DESC LIMIT 1", [])
+    eq(wd.last ? wd.last.name : null, ld ? (ld.merchant || "Unknown") : null, "widget: last captured payment")
+    var nb = (await upcoming(31))[0]
+    eq(wd.bill ? wd.bill.name : null, nb ? nb.name : null, "widget: next bill")
+
     // --- real UAE bank message formats (wording copied, every number and name invented)
     var bot = await saveAccount({ name: "BOTIM Money", type: "wallet", match: "botim,payby", opening: 50000 })
     var pn = function (x) { return parseNotification(x) }

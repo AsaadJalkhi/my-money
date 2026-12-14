@@ -2,7 +2,7 @@
 // Analytics, plain-language insights, reports, exports, backup and restore. All local, all derived from the ledger.
 import { all, one, tx, step, ins, TABLES, SCHEMA_VERSION } from "./db"
 import { fmt, startOfMonth, startOfDay, monthName, isoDate, hash, PILLARS, PILLAR_NAME, DAY } from "./money"
-import { overview, periodFlow, debtList, goals, holdings, activeStrategy, accounts } from "./ledger"
+import { overview, periodFlow, debtList, goals, holdings, activeStrategy, accounts, budgets, upcoming } from "./ledger"
 
 const EXP = "FROM splits s JOIN txns t ON t.id=s.txn_id LEFT JOIN categories c ON c.id=s.category_id LEFT JOIN categories p ON p.id=c.parent_id WHERE t.status='posted' AND t.kind='expense' AND t.ts>=? AND t.ts<?"
 const round = (rows) => rows.map((r) => Object.assign(r, { v: Math.round(r.v || 0) }))
@@ -29,6 +29,27 @@ export async function dailySpend(from, to) {
   const rows = await all("SELECT ts, -aed v FROM txns WHERE status='posted' AND kind IN ('expense','refund') AND ts>=? AND ts<?", [from, to])
   for (const r of rows) { const d = startOfDay(r.ts); const x = days.find((y) => y.ts === d); if (x) x.v += r.v }
   return days
+}
+
+// Everything the home-screen widget shows, as plain numbers (minor units). The widget can't open the database,
+// so the app and the capture intent save this into shared Storage. Read-only: no snapshot is written.
+export async function widgetData(now) {
+  now = now || Date.now()
+  const from = startOfMonth(now), next = startOfMonth(now, 1), today = startOfDay(now)
+  const o = await overview(), flow = await periodFlow(from, next), bud = await budgets(from, next)
+  const planned = (flow.allocated.needs || 0) + (flow.allocated.wants || 0) || bud.reduce((a, b) => a + b.amount, 0)
+  const daysInMonth = Math.round((next - from) / DAY), dayIdx = new Date(now).getDate() - 1
+  const daysLeft = Math.max(1, daysInMonth - dayIdx)
+  const week = (await dailySpend(today - 6 * DAY, today + DAY)).slice(-7).map((d) => Math.max(0, Math.round(d.v)))
+  const up = (await upcoming(31))[0] || null
+  const last = await one("SELECT merchant, aed, kind, ts FROM txns WHERE status='posted' AND source<>'manual' ORDER BY ts DESC LIMIT 1", [])
+  return {
+    at: now, safe: o.spendable, perDay: o.spendable > 0 ? Math.floor(o.spendable / daysLeft) : 0,
+    spent: flow.spent, planned, monthFrac: (dayIdx + 0.5) / daysInMonth,
+    today: week[week.length - 1] || 0, week,
+    bill: up ? { name: up.name, amount: up.amount, due: up.due } : null,
+    last: last ? { name: last.merchant || "Unknown", aed: last.aed, ts: last.ts } : null,
+  }
 }
 
 // Observations are facts and comparisons, never judgements — whether a purchase was worth it is my call.

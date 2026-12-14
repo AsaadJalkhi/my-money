@@ -12,7 +12,7 @@ const { fmt, fmtShort, PILLARS, startOfMonth, startOfDay, dayLabel, monthName, D
 import * as L_ from "../core/ledger"
 const L: any = L_
 import * as _c2 from "../core/insights"
-const { monthly, insights, dailySpend } = _c2 as any
+const { monthly, insights, dailySpend, widgetData } = _c2 as any
 import * as _c3 from "../core/capture"
 const { balanceChecks, captureStats } = _c3 as any
 import * as _b1 from "../core/backup"
@@ -97,7 +97,7 @@ export function Home(p: { go: (tab: number) => void }) {
   const d = useLoad(async () => {
     const now = Date.now(), from = startOfMonth(now), next = startOfMonth(now, 1)
     const o0 = await L.snapshot()
-    try { Storage.set("mm_safe", o0.spendable, { shared: true }); Widget.reloadAll() } catch (e) {}
+    try { Storage.set("mm_safe", o0.spendable, { shared: true }); Storage.set("mm_w", await widgetData(now), { shared: true }); Widget.reloadAll() } catch (e) {}
     const flow = await L.periodFlow(from, next), bud = await L.budgets(from, next)
     const planned = (flow.allocated.needs || 0) + (flow.allocated.wants || 0) || bud.reduce((a: number, b: any) => a + b.amount, 0)
     return { o: o0, st: await L.activeStrategy(), flow, planned, days: await dailySpend(from, next), up: await L.upcoming(21), ins: await insights(from, now + DAY), bc: await balanceChecks(), bk: await backupStatus(), cap: await captureStats(), inbox: await L.listTxns({ inbox: true, limit: 3 }) }

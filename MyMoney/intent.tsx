@@ -1,6 +1,9 @@
 // Entry point for Shortcuts ("Show Snippet Intent"). Saves the captured payment FIRST, then shows the card.
-import { Intent, Script } from "scripting"
+import { Intent, Script, Widget } from "scripting"
 import { PaymentSnippet } from "./app_intents"
+import * as _c2 from "./core/insights"
+const { widgetData } = _c2 as any
+declare const Storage: any
 import * as _c1 from "./core/capture"
 const { capture } = _c1 as any
 import * as _b1 from "./core/backup"
@@ -44,6 +47,7 @@ async function run() {
   } catch (e) {
     params = { state: "error", note: "Couldn't save: " + String(e) }
   }
+  try { const w = await widgetData(); Storage.set("mm_w", w, { shared: true }); Storage.set("mm_safe", w.safe, { shared: true }); Widget.reloadAll() } catch (e) {} // widget shows the new payment without opening the app
   try { await autoBackup(false) } catch (e) {} // at most once a day; never blocks the card
   Script.exit(Intent.snippetIntent({ snippetIntent: PaymentSnippet(params) }))
 }
