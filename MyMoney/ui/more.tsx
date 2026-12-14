@@ -386,8 +386,8 @@ export function SetupPage() {
       <NavigationLink destination={<CapturesPage />}><HStack spacing={6}><T s={17} c={C.accent}>See captured messages</T><Spacer /><Image systemName="chevron.right" font={13} foregroundStyle={C.faint as any} /></HStack></NavigationLink>
     </Card> : null}
     <T s={14} c={C.dim}>One Shortcuts automation per bank or wallet app, built once. App updates never touch it. All reading of the message happens here, on the phone.</T>
-    {step("1", "Apple Pay: Shortcuts → Automation → + → Transaction. Pick all your cards, Run Immediately, Notify When Run off. Add a Text action: Paid [Amount] at [Merchant] with Apple Pay (the words in brackets are variables from Shortcut Input).")}
-    {step("2", "Add “Show Snippet Intent” (from Scripting), pick My Money, open Parameters: text = the Text from step 1, app = Shortcut Input → the card's name.")}
+    {step("1", "Apple Pay: Shortcuts → Automation → + → Wallet. Make one automation per card (pick one card each), Run Immediately, Notify When Run off. Add a Text action: Paid [Amount] at [Merchant] with Apple Pay (the words in brackets are variables from Shortcut Input).")}
+    {step("2", "Add “Show Snippet Intent” (from Scripting), pick My Money, open Parameters: text = the Text from step 1, app = the account's name typed in (e.g. Mashreq).")}
     {step("3", "Bank texts (transfers, deposits, ATM, salary): Automation → + → Message. Senders: your banks. Message Contains: AED. Same Show Snippet Intent, with text = Shortcut Input → Content and app = Shortcut Input → Sender.")}
     {step("4", "Give every account its keywords under More → Accounts → Edit: the bank's name, the card's name in Wallet and the last 4 digits. A purchase that arrives both ways is counted once.")}
     {noKeys.length ? <T s={13} c={C.orange}>{"No keywords yet: " + noKeys.map((a: any) => a.name).join(", ") + ". Payments from these will arrive as “account not recognised”."}</T> : null}
