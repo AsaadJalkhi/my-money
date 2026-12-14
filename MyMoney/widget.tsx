@@ -1,5 +1,5 @@
-// Home-screen widget. Small: safe to spend, month bar, per-day amount, quick add / scan.
-// Medium adds a right column: spent today + last 7 days, next bill, last captured payment.
+// Home-screen widget. Small: safe to spend, month bar, per-day amount, big add (bottom right) / scan.
+// Medium adds a column: spent today + last 7 days, next bill, last captured payment, and a tall Add button on the right edge.
 // The widget can't open the database: it reads "mm_w", saved by Home and by each captured payment (widgetData in core/insights.ts).
 import { VStack, HStack, ZStack, Text, Image, Button, Link, Spacer, Capsule, RoundedRectangle, GeometryReader, Script, Widget } from "scripting"
 import { ToggleRevealIntent } from "./app_intents"
@@ -53,9 +53,20 @@ function View() {
   const small = Widget.family === "systemSmall"
   const run = (q: any) => Script.createRunURLScheme(Script.name, q)
   const money = (v: number) => show ? fmt(v, { round: true }) : "•••"
-  const round = (icon: string, bg: string, fg: string, url: string) => <Link url={url}>
-    <Image systemName={icon} font={14} fontWeight="semibold" foregroundStyle={fg as any} frame={{ width: 34, height: 34 }} background={bg as any} clipShape="circle" />
+  const addURL = run({ add: "1" }), scanURL = run({ scan: "1" })
+  const round = (icon: string, size: number, bg: string, fg: string, url: string) => <Link url={url}>
+    <Image systemName={icon} font={Math.round(size * 0.42)} fontWeight="bold" foregroundStyle={fg as any} frame={{ width: size, height: size }} background={bg as any} clipShape="circle" />
   </Link>
+  // Medium: a tall Add button down the right edge, where the thumb lands; scan sits under it.
+  const addColumn = <VStack spacing={8} frame={{ width: 58, maxHeight: "infinity" }}>
+    <Link url={addURL}>
+      <VStack spacing={2} frame={{ width: 58, maxHeight: "infinity" }} background={CREAM as any} clipShape="capsule">
+        <Image systemName="plus" font={26} fontWeight="bold" foregroundStyle={INK as any} />
+        <Text font={11} fontWeight="semibold" foregroundStyle={INK as any}>Add</Text>
+      </VStack>
+    </Link>
+    {round("camera.fill", 36, GREY, CREAM, scanURL)}
+  </VStack>
 
   const safe = w ? w.safe : safe0
   const pct = w && w.planned > 0 ? w.spent / w.planned : 0
@@ -74,16 +85,17 @@ function View() {
     {w && w.planned > 0 ? <MonthBar pct={pct} tick={w.monthFrac} ahead={ahead} /> : null}
     {w ? <T s={11} c={stale ? YELLOW : DIM}>{stale ? "Updated " + ago(w.at) + " ago" : w.perDay > 0 ? money(w.perDay) + " AED a day" : "Nothing spare this month"}</T> : null}
     <Spacer minLength={0} />
-    <HStack spacing={8}>
-      {round("plus", CREAM, INK, run({ add: "1" }))}
-      {round("camera.fill", GREY, CREAM, run({ scan: "1" }))}
-    </HStack>
+    {small || !w ? <HStack alignment="bottom">
+      {round("camera.fill", 32, GREY, CREAM, scanURL)}
+      <Spacer />
+      {round("plus", 52, CREAM, INK, addURL)}
+    </HStack> : null}
   </VStack>
 
   if (small || !w) return <VStack padding={14} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={INK as any}>{left}</VStack>
 
   const last = w.last
-  return <HStack spacing={14} padding={14} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={INK as any}>
+  return <HStack spacing={12} padding={14} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={INK as any}>
     {left}
     <RoundedRectangle cornerRadius={0.5} fill={GREY as any} frame={{ width: 1, maxHeight: "infinity" }} />
     <VStack alignment="leading" spacing={6} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}>
@@ -103,6 +115,7 @@ function View() {
         ? <Row icon={last.aed >= 0 ? "arrow.down.left" : "bolt.fill"} color={last.aed >= 0 ? GREEN : BLUE} text={last.name + " " + (last.aed >= 0 ? "+" : "−") + money(Math.abs(last.aed))} sub={ago(last.ts)} />
         : <Row icon="bolt.slash" color={FAINT} text="Nothing captured yet" sub="" />}
     </VStack>
+    {addColumn}
   </HStack>
 }
 Widget.present(<View />)
