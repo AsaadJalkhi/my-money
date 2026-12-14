@@ -386,10 +386,10 @@ export function SetupPage() {
       <NavigationLink destination={<CapturesPage />}><HStack spacing={6}><T s={17} c={C.accent}>See captured messages</T><Spacer /><Image systemName="chevron.right" font={13} foregroundStyle={C.faint as any} /></HStack></NavigationLink>
     </Card> : null}
     <T s={14} c={C.dim}>One Shortcuts automation per bank or wallet app, built once. App updates never touch it. All reading of the message happens here, on the phone.</T>
-    {step("1", "Shortcuts → Automation → + → Notification (or Message for banks that text you). Choose the app, e.g. Wio. Choose “Run Immediately” and switch off “Notify When Run”.")}
-    {step("2", "Add the action “Show Snippet Intent” (from Scripting) and pick the script “My Money”.")}
-    {step("3", "Tap the arrow on that action to open Parameters and add two text entries: text = the notification's Content (pick it from the variables above the keyboard), and app = the bank's name typed by hand, e.g. Wio.")}
-    {step("4", "Repeat for each bank app. Then give every account its keywords under More → Accounts → Edit (the same bank name, plus the last 4 card digits).")}
+    {step("1", "Apple Pay: Shortcuts → Automation → + → Transaction. Pick all your cards, Run Immediately, Notify When Run off. Add a Text action: Paid [Amount] at [Merchant] with Apple Pay (the words in brackets are variables from Shortcut Input).")}
+    {step("2", "Add “Show Snippet Intent” (from Scripting), pick My Money, open Parameters: text = the Text from step 1, app = Shortcut Input → the card's name.")}
+    {step("3", "Bank texts (transfers, deposits, ATM, salary): Automation → + → Message. Senders: your banks. Message Contains: AED. Same Show Snippet Intent, with text = Shortcut Input → Content and app = Shortcut Input → Sender.")}
+    {step("4", "Give every account its keywords under More → Accounts → Edit: the bank's name, the card's name in Wallet and the last 4 digits. A purchase that arrives both ways is counted once.")}
     {noKeys.length ? <T s={13} c={C.orange}>{"No keywords yet: " + noKeys.map((a: any) => a.name).join(", ") + ". Payments from these will arrive as “account not recognised”."}</T> : null}
     <T s={13} c={C.dim}>Payments are saved before the card appears. If you dismiss it, or the phone is locked, they wait in Activity → To review. Declined payments, codes, adverts and reminders never become expenses — but they are all kept under Captured messages so nothing vanishes silently.</T>
     <Pill label="Test with a sample notification" bg={C.ash} icon="play.fill" onTap={async () => { const v = await Dialog.prompt({ title: "Paste a notification", defaultValue: "Purchase of AED 23.00 at STARBUCKS with card xx1234" }); if (v) { const r: any = await capture(v, "", "typed test"); bump(); Dialog.alert({ title: r.state, message: JSON.stringify(r.parsed, null, 1) }) } }} />

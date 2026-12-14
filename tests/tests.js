@@ -336,6 +336,19 @@ async function identity(label) {
     eq([await bal(wio) - wb0, await bal(mash) - mb1], [-27000, 27000], "transfer between my accounts moves the money")
     eq((await periodFlow(startOfMonth(Date.now()), Date.now() + DAY)).spent, sp0, "a transfer to myself is not spending")
 
+    // --- Apple Pay (Wallet automation) + the bank's own text for the same purchase = one payment
+    var mA = await bal(mash)
+    var ap1 = await capture("Paid AED 33.00 at SAMPLE CAFE with Apple Pay", "Mashreq Debit")
+    eq([ap1.state, await bal(mash) - mA], ["new", -3300], "Apple Pay purchase recorded on the right card")
+    var sm1 = await capture("Mashreq Debit Card ending 1111 was used for a transaction of AED 33.00 at SAMPLE CAFE on Friday, 21 August 2026, 8:59 pm. Available balance: AED 197.14", "Mashreq")
+    eq([sm1.state, sm1.id, await bal(mash) - mA], ["duplicate", ap1.id, -3300], "the bank's text for the same purchase is not counted again")
+    var sm2 = await capture("Mashreq Debit Card ending 1111 was used for a transaction of AED 33.00 at SAMPLE CAFE L.L. on Friday, 21 August 2026, 9:20 pm. Available balance: AED 164.14", "Mashreq")
+    eq([sm2.state, await bal(mash) - mA], ["new", -6600], "a second real purchase of the same amount still counts")
+    eq(parseNotification("Paid 12.5 at SAMPLE SHOP with Apple Pay").amount, 1250, "bare number from Wallet read as AED")
+    var ap2 = await capture("Paid AED 41.00 at SAMPLE STORE with Apple Pay", "Mashreq Debit")
+    await capture("Insufficient funds: Your transaction of AED 41.00 at SAMPLE STORE on 11-DEC-2026 07:17 PM using card ending 1111 was declined.", "Mashreq")
+    eq([(await getTxn(ap2.id)).status, await bal(mash) - mA], ["void", -6600], "a declined text cancels the Apple Pay entry")
+
     // --- performance with a large fictional history (inserted directly, then queried through the ledger)
     var big = ["BEGIN;"]
     for (var i = 0; i < 20000; i++) big.push("INSERT INTO txns(id,ts,kind,status,reviewed,account_id,amount,currency,rate,aed,merchant,source,created) VALUES('p" + i + "'," + (now - i * 3600000) + ",'expense','posted',1,'" + wio + "',-" + (500 + (i % 90) * 37) + ",'AED',1,-" + (500 + (i % 90) * 37) + ",'Shop " + (i % 40) + "','manual'," + now + ");INSERT INTO splits(id,txn_id,amount,category_id,cls) VALUES('ps" + i + "','p" + i + "'," + (500 + (i % 90) * 37) + ",'c_food_groceries','need');")

@@ -2,7 +2,7 @@
 // Turning text (bank notifications, typed sentences, receipts) into ledger entries.
 import { all, one, tx, step, ins, getSetting, setSetting } from "./db"
 import { toMinor, norm, hash, fmt, uid, DAY } from "./money"
-import { saveTxn, getTxn, specOf, deleteTxn, accounts, categories, debtList } from "./ledger"
+import { saveTxn, getTxn, specOf, deleteTxn, setStatus, accounts, categories, debtList } from "./ledger"
 
 const CUR = { aed: "AED", dhs: "AED", dh: "AED", dirham: "AED", dirhams: "AED", "د.إ": "AED", "درهم": "AED", "دراهم": "AED", usd: "USD", $: "USD", dollars: "USD", dollar: "USD", eur: "EUR", "€": "EUR", gbp: "GBP", "£": "GBP", sar: "SAR" }
 const AMT = /(aed|dhs?\.?|usd|eur|gbp|sar|د\.إ|درهم|\$|€|£)\s*(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:(aed|dhs?|dirhams?|usd|dollars?|eur|gbp|sar)\b|(درهم|دراهم|د\.إ))/gi
@@ -18,6 +18,8 @@ const EXPENSE = /\b(purchase|spent|debited|paid|payment|pos|used (for|at)|for us
 const STRONG_IN = /\b(credited|received from|you(?:'ve| have)? received|salary|deposit(ed)?|sent you|paid you)\b|\bhas transferred\b[\s\S]{0,40}?\bto your\b/i
 const PAY_TO = /\b(payment|paid|purchase|sent|transfer(red)?)\b[\s\S]{0,60}?\b(to|at)\b/i
 const PROMO = /\b(offers?|% off|discount|cashback on|win|apply now|pre-?approved|eligible)\b/i
+// Messages built by the Wallet "Transaction" automation: "Paid AED 25.50 at SHOP with Apple Pay"
+const APPLE = /\bapple ?pay\b/i
 const ATM = /\b(atm|cash withdrawal|cash wdl|you have withdrawn)\b/i
 // Holds and approval requests: the real payment arrives in its own message, so these must not count.
 const HOLD = /\bpre-?auth(ori[sz]ation|ori[sz]ed)?\b|\bneeds your (confirmation|approval)\b|\bto authori[sz]e\b/i
@@ -66,6 +68,8 @@ export function parseNotification(text) {
     if (/\b(bal|balance|avail|available|avl)\b[a-z. :]*$/.test(before) || /الرصيد[^0-9]*$/.test(before)) { if (!out.balance) out.balance = a; continue }
     if (a.amount > 0) found.push(a)
   }
+  // Wallet's Apple Pay automation may hand over a bare number ("Paid 25.5 at SHOP with Apple Pay")
+  if (!found.length && APPLE.test(t)) { const n = /\b(?:paid|pay)\s+[^\d]{0,4}(\d[\d,]*(?:\.\d{1,2})?)/i.exec(t); if (n) found.push({ amount: toMinor(n[1]), currency: "AED" }) }
   if (found.length) { out.amount = found[0].amount; out.currency = found[0].currency; out.alts = found.slice(1) }
   const stop = "(?=\\s+(?:on|with|using|via|card|ending|avl|available|bal|ref|dated?|at \\d|is|has|was|from|for)\\b|[.,;:(]|$)"
   const pick = (words) => { const r = new RegExp("\\b(?:" + words + ")\\s+([A-Za-z0-9&'*\\-][A-Za-z0-9&'*\\- ]{1,38}?)" + stop, "i").exec(t); return r ? r[1].trim() : null }
@@ -84,6 +88,7 @@ export function parseNotification(text) {
   return out
 }
 
+function kind0(p) { return p.type === "income" ? "income" : p.type === "refund" ? "refund" : p.type === "unknown" ? "unknown" : "expense" }
 function keysOf(a) { return String(a.match || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean) }
 function matchAccount(accts, hay, last4) {
   const h = hay.toLowerCase()
@@ -126,7 +131,14 @@ export async function capture(text, app, meta) {
 }
 async function captureCore(p, app) {
   if (p.type === "ignore") return { state: "ignored", parsed: p }
-  if (p.type === "declined") return { state: "declined", parsed: p }
+  if (p.type === "declined") {
+    // Wallet may report the tap before the bank declines it: the bank's "declined" text cancels that entry
+    if (p.amount) {
+      const ap = await one("SELECT id FROM txns WHERE source='notif' AND kind='expense' AND reviewed=0 AND status!='void' AND raw LIKE '%Apple Pay%' AND ABS(amount)=? AND created>? ORDER BY created DESC LIMIT 1", [p.amount, Date.now() - 30 * 60000])
+      if (ap) { await setStatus(ap.id, "void"); return { state: "declined", id: ap.id, parsed: p } }
+    }
+    return { state: "declined", parsed: p }
+  }
   const key = hash(norm(p.text) + "|" + norm(app))
   const dup = await one("SELECT id FROM txns WHERE dedupe=? AND created>? ORDER BY created DESC LIMIT 1", [key, Date.now() - 10 * 60000])
   if (dup) return { state: "duplicate", id: dup.id, parsed: p }
@@ -150,6 +162,14 @@ async function place(p, app, key) {
     const alt = (p.alts || []).find((a) => a.currency === acct.currency)
     if (alt) { note = "Original amount " + fmt(amount) + " " + currency; amount = alt.amount; currency = alt.currency }
     else note = "Charged in " + currency + " — check the amount"
+  }
+  // One Apple Pay purchase arrives twice: from Wallet and from the bank's text. Count it once.
+  if (kind0(p) === "expense" && amount) {
+    const ap = APPLE.test(p.text) ? 1 : 0
+    const twin = await one("SELECT id, account_id FROM txns t WHERE source='notif' AND kind='expense' AND status!='void' AND ABS(amount)=? AND created>? AND (account_id=? OR account_id IS NULL) AND (CASE WHEN raw LIKE '%Apple Pay%' THEN 1 ELSE 0 END)=? AND NOT EXISTS (SELECT 1 FROM captures c WHERE c.txn_id=t.id AND c.state='duplicate') ORDER BY created DESC LIMIT 1",
+      [amount, now - 30 * 60000, acct ? acct.id : "", ap ? 0 : 1])
+    if (twin && twin.account_id) { if (acct) await noteBankBalance(acct, p); return { id: twin.id, state: "duplicate" } }
+    if (twin && acct) await setStatus(twin.id, "void") // the unplaced copy gives way to the one with a known account
   }
   const sure = acct && p.type !== "unknown" && acct.currency === currency
   const kind = p.type === "income" ? "income" : p.type === "refund" ? "refund" : "expense"
