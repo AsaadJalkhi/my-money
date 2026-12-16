@@ -305,12 +305,12 @@ async function identity(label) {
 
     // --- home-screen widget data
     var wd = await widgetData()
-    eq([wd.safe, wd.week.length, wd.today], [(await overview()).spendable, 7, Math.max(0, Math.round((await dailySpend(startOfDay(Date.now()), startOfDay(Date.now()) + DAY))[0].v))], "widget: safe to spend, 7 days, today matches daily spend")
+    eq(wd.safe, (await overview()).spendable, "widget: safe to spend")
     ok(wd.monthFrac > 0 && wd.monthFrac < 1 && wd.perDay >= 0 && wd.perDay <= Math.max(0, wd.safe), "widget: month share and per-day amount in range")
-    var ld = await one("SELECT merchant FROM txns WHERE status='posted' AND source<>'manual' ORDER BY ts DESC LIMIT 1", [])
-    eq(wd.last ? wd.last.name : null, ld ? (ld.merchant || "Unknown") : null, "widget: last captured payment")
-    var nb = (await upcoming(31))[0]
-    eq(wd.bill ? wd.bill.name : null, nb ? nb.name : null, "widget: next bill")
+    var ld = await all("SELECT id FROM txns WHERE status<>'void' ORDER BY COALESCE(created, ts) DESC, ts DESC LIMIT 3", [])
+    eq(wd.recent.length, ld.length, "widget: up to 3 latest entries")
+    ok(wd.recent.every(function (r, i) { return i === 0 || wd.recent[i - 1].ts >= r.ts }), "widget: latest entries newest first")
+    ok(wd.recent.every(function (r) { return typeof r.name === "string" && r.name.length > 0 }), "widget: every entry has a name")
 
     // --- real UAE bank message formats (wording copied, every number and name invented)
     var bot = await saveAccount({ name: "BOTIM Money", type: "wallet", match: "botim,payby", opening: 50000 })

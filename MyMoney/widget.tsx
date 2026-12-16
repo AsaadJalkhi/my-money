@@ -1,5 +1,5 @@
 // Home-screen widget. Small: safe to spend, month bar, per-day amount, big add (bottom right) / scan.
-// Medium adds a column: spent today + last 7 days, next bill, last captured payment, and a tall Add button on the right edge.
+// Medium adds a column with the 3 latest entries (pending ones in yellow) and a tall Add button on the right edge.
 // The widget can't open the database: it reads "mm_w", saved by Home and by each captured payment (widgetData in core/insights.ts).
 import { VStack, HStack, ZStack, Text, Image, Button, Link, Spacer, Capsule, RoundedRectangle, GeometryReader, Script, Widget } from "scripting"
 import { ToggleRevealIntent } from "./app_intents"
@@ -12,7 +12,6 @@ const GREY = "rgba(255,255,255,0.14)", TRACK = "rgba(255,255,255,0.12)", DIM = "
 const HOUR = 3600000, DAY = 86400000
 
 const ago = (ts: number) => { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); return m < 60 ? Math.max(1, m) + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d" }
-const dueIn = (ts: number) => { const d = Math.round((new Date(ts).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY); return d < 0 ? "overdue" : d === 0 ? "today" : d === 1 ? "tomorrow" : "in " + d + "d" }
 
 function T(p: { s: number; c?: string; w?: any; children: any }) {
   return <Text font={p.s} fontWeight={p.w || "regular"} foregroundStyle={(p.c || CREAM) as any} lineLimit={1} minScaleFactor={0.7}>{p.children}</Text>
@@ -28,13 +27,6 @@ function MonthBar(p: { pct: number; tick: number; ahead: boolean }) {
       <RoundedRectangle cornerRadius={1} fill={DIM as any} frame={{ width: 2, height: h + 6 }} offset={{ x: g.size.width * p.tick - 1, y: 0 }} />
     </ZStack>}
   </GeometryReader>
-}
-
-function Week(p: { v: number[] }) {
-  const max = Math.max(1, ...p.v), H = 26
-  return <HStack alignment="bottom" spacing={3} frame={{ height: H }}>
-    {p.v.map((v, i) => <RoundedRectangle key={i} cornerRadius={2} fill={(i === p.v.length - 1 ? CREAM : "rgba(245,245,247,0.32)") as any} frame={{ width: 7, height: Math.max(3, (v / max) * H) }} />)}
-  </HStack>
 }
 
 function Row(p: { icon: string; color: string; text: string; sub: string }) {
@@ -94,26 +86,16 @@ function View() {
 
   if (small || !w) return <VStack padding={14} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={INK as any}>{left}</VStack>
 
-  const last = w.last
+  const recent: any[] = w.recent || []
   return <HStack spacing={12} padding={14} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} widgetBackground={INK as any}>
     {left}
     <RoundedRectangle cornerRadius={0.5} fill={GREY as any} frame={{ width: 1, maxHeight: "infinity" }} />
-    <VStack alignment="leading" spacing={6} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}>
-      <HStack alignment="bottom">
-        <VStack alignment="leading" spacing={1}>
-          <T s={12} c={DIM}>Spent today</T>
-          <T s={18} w="semibold">{money(w.today)}</T>
-        </VStack>
-        <Spacer minLength={4} />
-        {w.week && w.week.length ? <Week v={w.week} /> : null}
-      </HStack>
+    <VStack alignment="leading" spacing={7} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}>
+      <T s={12} c={DIM}>Latest</T>
+      {recent.length
+        ? recent.map((r, i) => <Row key={i} icon={r.pending ? "clock.fill" : r.aed >= 0 ? "arrow.down.left" : "arrow.up.right"} color={r.pending ? YELLOW : r.aed >= 0 ? GREEN : BLUE} text={r.name + " " + (r.aed >= 0 ? "+" : "−") + money(Math.abs(r.aed))} sub={ago(r.ts)} />)
+        : <Row icon="tray" color={FAINT} text="Nothing added yet" sub="" />}
       <Spacer minLength={0} />
-      {w.bill
-        ? <Row icon="calendar" color={YELLOW} text={w.bill.name + " · " + money(w.bill.amount)} sub={dueIn(w.bill.due)} />
-        : <Row icon="calendar" color={FAINT} text="No bills due" sub="" />}
-      {last
-        ? <Row icon={last.aed >= 0 ? "arrow.down.left" : "bolt.fill"} color={last.aed >= 0 ? GREEN : BLUE} text={last.name + " " + (last.aed >= 0 ? "+" : "−") + money(Math.abs(last.aed))} sub={ago(last.ts)} />
-        : <Row icon="bolt.slash" color={FAINT} text="Nothing captured yet" sub="" />}
     </VStack>
     {addColumn}
   </HStack>

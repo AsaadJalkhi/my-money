@@ -40,15 +40,12 @@ export async function widgetData(now) {
   const planned = (flow.allocated.needs || 0) + (flow.allocated.wants || 0) || bud.reduce((a, b) => a + b.amount, 0)
   const daysInMonth = Math.round((next - from) / DAY), dayIdx = new Date(now).getDate() - 1
   const daysLeft = Math.max(1, daysInMonth - dayIdx)
-  const week = (await dailySpend(today - 6 * DAY, today + DAY)).slice(-7).map((d) => Math.max(0, Math.round(d.v)))
-  const up = (await upcoming(31))[0] || null
-  const last = await one("SELECT merchant, aed, kind, ts FROM txns WHERE status='posted' AND source<>'manual' ORDER BY ts DESC LIMIT 1", [])
+  // The latest entries, newest added first (captured or typed in); pending ones are flagged so a doubtful capture is visible.
+  const recent = await all("SELECT merchant, note, aed, kind, status, ts, COALESCE(created, ts) added FROM txns WHERE status<>'void' ORDER BY COALESCE(created, ts) DESC, ts DESC LIMIT 3", [])
   return {
     at: now, safe: o.spendable, perDay: o.spendable > 0 ? Math.floor(o.spendable / daysLeft) : 0,
     spent: flow.spent, planned, monthFrac: (dayIdx + 0.5) / daysInMonth,
-    today: week[week.length - 1] || 0, week,
-    bill: up ? { name: up.name, amount: up.amount, due: up.due } : null,
-    last: last ? { name: last.merchant || "Unknown", aed: last.aed, ts: last.ts } : null,
+    recent: recent.map((r) => ({ name: r.merchant || r.note || r.kind, aed: r.aed, kind: r.kind, pending: r.status === "pending", ts: r.added })),
   }
 }
 
