@@ -165,18 +165,18 @@ export function TxnForm(p: { id?: string; initial?: any }) {
     </Group2> : null}
 
     {(f.kind === "debt_payment" || f.kind === "loan_in") && ref ? <VStack alignment="leading" spacing={16}>
-      <Group2 label="Which debt">{ref.debts.length ? <Chips value={f.debt_id} onPick={(id) => set({ debt_id: id })} options={ref.debts.map((d: any) => ({ id: d.id, label: d.name + " · " + fmt(d.balance, { round: true }) }))} /> : <T s={14} c={C.dim}>Add the debt first under More → Debts.</T>}</Group2>
+      <Group2 label="Which debt">{ref.debts.length ? <Drop label="Debt" value={f.debt_id} onPick={(id) => set({ debt_id: id })} options={[{ id: null, label: "Choose…" } as any].concat(ref.debts.map((d: any) => ({ id: d.id, label: d.name + " · " + fmt(d.balance, { round: true }) })))} /> : <T s={14} c={C.dim}>Add the debt first under More → Debts.</T>}</Group2>
       {f.kind === "debt_payment" ? <MoneyField label="Of which interest / fees (optional)" value={f.extra} onChange={(x) => set({ extra: x })} /> : null}
     </VStack> : null}
 
     {(f.kind === "invest_buy" || f.kind === "invest_sell" || f.kind === "dividend") && ref ? <VStack alignment="leading" spacing={16}>
-      <Group2 label="Investment">{ref.holdings.length ? <Chips value={f.holding_id} onPick={(id) => set({ holding_id: id })} options={ref.holdings.map((h: any) => ({ id: h.id, label: h.name }))} /> : <T s={14} c={C.dim}>Add the investment first under More → Investments.</T>}</Group2>
+      <Group2 label="Investment">{ref.holdings.length ? <Drop label="Investment" value={f.holding_id} onPick={(id) => set({ holding_id: id })} options={[{ id: null, label: "Choose…" } as any].concat(ref.holdings.map((h: any) => ({ id: h.id, label: h.name })))} /> : <T s={14} c={C.dim}>Add the investment first under More → Investments.</T>}</Group2>
       {f.kind !== "dividend" ? <Field label="Units / quantity (optional)" value={f.units} onChange={(x) => set({ units: x })} kb="decimalPad" /> : null}
     </VStack> : null}
 
     <Chip label={more ? "Fewer details" : "Date, note, savings…"} icon={more ? "chevron.up" : "chevron.down"} onTap={() => setMore(!more)} />
     {more && (f.kind === "expense" || f.kind === "debt_payment" || f.kind === "invest_buy") && ref && ref.goals.length ? <Group2 label="Paid with reserved savings?">
-      <Chips value={f.goal_id} onPick={(id) => set({ goal_id: id })} options={[{ id: null, label: "No" } as any].concat(ref.goals.map((g: any) => ({ id: g.id, label: g.name + " · " + fmt(g.saved, { round: true }), color: C.green })))} />
+      <Drop label="Goal" value={f.goal_id} onPick={(id) => set({ goal_id: id })} options={[{ id: null, label: "No" } as any].concat(ref.goals.map((g: any) => ({ id: g.id, label: g.name + " · " + fmt(g.saved, { round: true }) })))} />
     </Group2> : null}
 
     {more ? <DateField label="When" value={f.ts} onChange={(x) => set({ ts: x })} time /> : null}

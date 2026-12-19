@@ -1,6 +1,6 @@
 // Everything behind the "More" tab: accounts, debts, goals, investments, insights, categories, receipts, data, setup.
 import { VStack, HStack, Text, Image, Spacer, NavigationLink, Navigation, RoundedRectangle, useState } from "scripting"
-import { C, P, T, Label, Big, Glyph, Card, Bar, Chip, Chips, Pill, Row, Head, Empty, Page, Sheet, Field, MoneyField, Group2, Switch, EntityForm, menu, useLoad, open, guard, bump, fail } from "./theme"
+import { C, P, T, Label, Big, Glyph, Card, Bar, Chip, Chips, Drop, Pill, Row, Head, Empty, Page, Sheet, Field, MoneyField, Group2, Switch, EntityForm, menu, useLoad, open, guard, bump, fail } from "./theme"
 import { TxnForm, CategoryPicker, txnRow } from "./txn"
 import * as _c1 from "../core/money"
 const { fmt, toMinor, startOfMonth, dayLabel, timeLabel, isoDate, DAY } = _c1 as any
@@ -231,7 +231,7 @@ function ReceiptSheet(p: { text: string; imagePath: string | null }) {
     <MoneyField label="Total paid" value={total} onChange={setTotal} big />
     <T s={13} c={sum === tot ? C.green : C.orange}>{sum === tot ? "Items match the total" : "Items add up to " + fmt(sum) + " · " + fmt(tot - sum) + " not itemised"}</T>
     {d ? <Group2 label="This receipt is for">
-      <Chips value={target} onPick={setTarget} options={d.matches.map((m: any) => ({ id: m.id, label: "Existing: " + (m.merchant || "payment") + " " + fmt(Math.abs(m.amount)) + " · " + dayLabel(m.ts) })).concat(d.accts.map((a: any) => ({ id: a.id, label: "New from " + a.name })))} />
+      <Drop label="Record as" value={target} onPick={setTarget} options={[{ id: null, label: "Choose…" } as any].concat(d.matches.map((m: any) => ({ id: m.id, label: "Existing: " + (m.merchant || "payment") + " " + fmt(Math.abs(m.amount)) + " · " + dayLabel(m.ts) })).concat(d.accts.map((a: any) => ({ id: a.id, label: "New from " + a.name }))))} />
     </Group2> : null}
     {items.map((it, i) => <Card key={i} r={20} pad={12}>
       <HStack spacing={8}><Field label={it.known ? "Item · remembered" : "Item"} value={it.name} onChange={(x) => setItem(i, { name: x })} /><VStack frame={{ width: 100 }}><MoneyField label="Price" value={it.amount} onChange={(x) => setItem(i, { amount: x })} /></VStack></HStack>

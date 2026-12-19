@@ -273,7 +273,7 @@ export function EntityForm(p: { title: string; fields: any[]; initial?: any; onS
   return <Sheet title={p.title} onSave={save}>
     {p.intro ? <T s={14} c={C.dim}>{p.intro}</T> : null}
     {p.fields.map((f) =>
-      f.type === "choice" ? <Group2 key={f.key} label={f.label}><Chips options={f.options} value={v[f.key]} onPick={(x) => set(f.key, x)} /></Group2>
+      f.type === "choice" ? (f.options.length > 3 ? <Drop key={f.key} label={f.label} options={f.options} value={v[f.key]} onPick={(x) => set(f.key, x)} /> : <Group2 key={f.key} label={f.label}><Chips options={f.options} value={v[f.key]} onPick={(x) => set(f.key, x)} /></Group2>)
         : f.type === "bool" ? <Switch key={f.key} label={f.label} value={v[f.key]} onChange={(x) => set(f.key, x)} />
           : f.type === "date" ? <HStack key={f.key}>{v[f.key] ? <DateField label={f.label} value={v[f.key]} onChange={(x) => set(f.key, x)} /> : <Chip label={"Set " + f.label.toLowerCase()} icon="calendar" onTap={() => set(f.key, Date.now())} />}{v[f.key] ? <Chip label="Clear" onTap={() => set(f.key, null)} /> : null}</HStack>
             : f.type === "money" ? <MoneyField key={f.key} label={f.label} value={v[f.key]} onChange={(x) => set(f.key, x)} />
